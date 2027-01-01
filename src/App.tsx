@@ -636,6 +636,9 @@ export default function App() {
             : undefined
         }
       >
+        <span className="menu-logo">
+          <img src="logos/atlantic.svg" alt="Atlantic" />
+        </span>
         {badge && <span className="choice-badge">{badge}</span>}
         <strong>{f.name}</strong>
         {sub && <span className="choice-sub">{sub}</span>}
@@ -1081,6 +1084,9 @@ export default function App() {
                 <p className="hint">
                   Reggane, T6, verticaux, décoratifs et sèche-serviettes Finimetal, avec la robinetterie assortie.
                 </p>
+                <span className="menu-logo">
+                  <img src="logos/finimetal.svg" alt="Finimetal" />
+                </span>
                 <button type="button" className="btn btn-primary" onClick={() => setView('radiateurs')}>
                   Configurer les radiateurs
                 </button>
