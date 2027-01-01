@@ -115,7 +115,7 @@ const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateur
 
 type Persisted = { project: Project; answers: ProjectAnswers; cloudId: string | null };
 
-type View = 'home' | 'boiler' | 'rubis' | 'radiateurs';
+type View = 'home' | 'boiler' | 'rubis' | 'radiateurs' | 'listing';
 
 /** Convertit les anciennes réponses (chaudière seule) vers la structure { chaudiere, rubis }. */
 function parseAnswers(raw: unknown): ProjectAnswers {
@@ -571,7 +571,8 @@ export default function App() {
 
   function goPack(): void {
     setNavOpen(false);
-    document.getElementById('pack-complet')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setView('listing');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     setPackPulse(true);
     window.setTimeout(() => setPackPulse(false), 900);
   }
@@ -682,7 +683,7 @@ export default function App() {
           onEnter={() => {
             if (intro !== 'closed') return;
             setIntro('unfolding');
-            window.setTimeout(() => setIntro('open'), 900);
+            window.setTimeout(() => setIntro('open'), 460);
           }}
         />
       )}
@@ -855,7 +856,11 @@ export default function App() {
         >
           Radiateurs
         </button>
-        <button type="button" className="nav-item" onClick={goPack}>
+        <button
+          type="button"
+          className={`nav-item ${view === 'listing' ? 'nav-active' : ''}`}
+          onClick={goPack}
+        >
           Listing
         </button>
         <button
@@ -1022,7 +1027,7 @@ export default function App() {
         />
       )}
 
-      <main className="layout">
+      <main className={`layout ${view === 'listing' ? 'layout-wide' : ''}`}>
         <section className="work">
           {catalogError ? (
             <div className="card">
@@ -1085,6 +1090,124 @@ export default function App() {
                 onDemande={() => setShowDemande(true)}
               />
             )
+          ) : view === 'listing' ? (
+            <div className={`config listing-page ${packPulse ? 'bom-pulse' : ''}`} id="pack-complet">
+              <section className="card listing-head">
+                <div>
+                  <h2>Listing final de prix</h2>
+                  <span className="bom-count">
+                    {activeCount} ligne(s) • {totalUnits} unité(s)
+                    {project.name.trim() ? ` • ${project.name}` : ''}
+                  </span>
+                </div>
+                <div className="bom-head-actions">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={copyPack}>
+                    Copier
+                  </button>
+                  <button
+                    type="button"
+                    id="demande"
+                    className="btn btn-primary btn-sm"
+                    disabled={activeCount === 0}
+                    onClick={() => setShowDemande(true)}
+                  >
+                    Demande de prix
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      if (project.lines.length === 0) return;
+                      if (window.confirm('Vider le pack ? Toutes les lignes seront effacées.')) {
+                        setProject((p) => ({ ...p, lines: [] }));
+                        setAnswers((prev) => ({ ...prev, chaudiere: null, rubis: null, radiateurs: [] }));
+                        setView('home');
+                      }
+                    }}
+                  >
+                    Vider
+                  </button>
+                </div>
+              </section>
+
+              {copyMsg && <div className="bom-warning">{copyMsg}</div>}
+
+              {warnings.map((w) => (
+                <div className="bom-warning" key={w}>
+                  {w}
+                </div>
+              ))}
+
+              {visible.length === 0 ? (
+                <section className="card">
+                  <p className="hint">
+                    Le pack est vide. Choisis un équipement dans l’accueil ou ajoute une ligne
+                    libre ci-dessous.
+                  </p>
+                </section>
+              ) : (
+                packGroups.map((group) => (
+                  <section className="card pack-group-card" key={group.key}>
+                    <div className="pack-group-title">{group.label}</div>
+                    <ul className="bom-list">
+                      {group.lines.map((line) => {
+                        const price = priced.rows.get(line.key);
+                        return (
+                          <BomRow
+                            key={line.key}
+                            line={line}
+                            unitPrice={price?.unit ?? null}
+                            totalPrice={price?.total ?? null}
+                            onQty={(q) =>
+                              setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))
+                            }
+                            onToggle={() =>
+                              setProject((p) => ({ ...p, lines: toggleRemoved(p.lines, line.key) }))
+                            }
+                            onDelete={() =>
+                              setProject((p) => ({ ...p, lines: removeManualLine(p.lines, line.key) }))
+                            }
+                          />
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))
+              )}
+
+              <section className="card">
+                <h2>Addition de tous les équipements</h2>
+                <p className="hint">
+                  {activeCount} ligne(s) retenue(s), {totalUnits} unité(s) au total.
+                </p>
+                <div className="bom-totals">
+                  <div className="bom-total-row">
+                    <span>Total catalogue HT</span>
+                    <strong>{formatEuro(priced.totalList)}</strong>
+                  </div>
+                  <div className="bom-total-row">
+                    <span>Remise</span>
+                    <span>{priced.discount} %</span>
+                  </div>
+                  <div className="bom-total-row bom-total-net">
+                    <span>Total net HT</span>
+                    <strong>{formatEuro(priced.totalNet)}</strong>
+                  </div>
+                  {priced.missing > 0 && (
+                    <div className="bom-missing">
+                      {priced.missing} ligne(s) non chiffrée(s) : prix à demander
+                    </div>
+                  )}
+                  <p className="bom-mention">Hors éco-participation et écocontribution PMCB</p>
+                </div>
+              </section>
+
+              <section className="card">
+                <ManualAdd
+                  onAdd={(input) => setProject((p) => ({ ...p, lines: addManualLine(p.lines, input) }))}
+                />
+              </section>
+            </div>
           ) : (
             <HomeMenu
               families={menuGroups.flatMap(([, families]) => families)}
@@ -1096,117 +1219,6 @@ export default function App() {
             />
           )}
         </section>
-
-        <aside id="pack-complet" className={`bom ${packPulse ? 'bom-pulse' : ''}`}>
-          <div className="bom-head">
-            <div>
-              <h2>Listing complet</h2>
-              <span className="bom-count">
-                {activeCount} ligne(s) • {totalUnits} unité(s)
-              </span>
-            </div>
-            <div className="bom-head-actions">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={copyPack}>
-                Copier
-              </button>
-              <button
-                type="button"
-                id="demande"
-                className="btn btn-primary btn-sm"
-                disabled={activeCount === 0}
-                onClick={() => setShowDemande(true)}
-              >
-                Demande de prix
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  if (project.lines.length === 0) return;
-                  if (window.confirm('Vider le pack ? Toutes les lignes seront effacées.')) {
-                    setProject((p) => ({ ...p, lines: [] }));
-                    setAnswers((prev) => ({ ...prev, chaudiere: null, rubis: null, radiateurs: [] }));
-                    setView('home');
-                  }
-                }}
-              >
-                Vider
-              </button>
-            </div>
-          </div>
-
-          <div className="bom-scroll">
-            {copyMsg && <div className="bom-warning">{copyMsg}</div>}
-
-            {warnings.map((w) => (
-              <div className="bom-warning" key={w}>
-                {w}
-              </div>
-            ))}
-
-            {visible.length === 0 && (
-              <p className="bom-empty">
-                Le pack se remplit automatiquement selon tes choix. Tu peux aussi ajouter une ligne
-                libre en bas.
-              </p>
-            )}
-
-            {packGroups.map((group) => (
-              <div className="pack-group" key={group.key}>
-                <div className="pack-group-title">{group.label}</div>
-                <ul className="bom-list">
-                  {group.lines.map((line) => {
-                    const price = priced.rows.get(line.key);
-                    return (
-                      <BomRow
-                        key={line.key}
-                        line={line}
-                        unitPrice={price?.unit ?? null}
-                        totalPrice={price?.total ?? null}
-                        onQty={(q) =>
-                          setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))
-                        }
-                        onToggle={() =>
-                          setProject((p) => ({ ...p, lines: toggleRemoved(p.lines, line.key) }))
-                        }
-                        onDelete={() =>
-                          setProject((p) => ({ ...p, lines: removeManualLine(p.lines, line.key) }))
-                        }
-                      />
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-
-            {AFFICHER_PRIX && (
-              <div className="bom-totals">
-                <div className="bom-total-row">
-                  <span>Total catalogue HT</span>
-                  <strong>{formatEuro(priced.totalList)}</strong>
-                </div>
-                <div className="bom-total-row">
-                  <span>Remise</span>
-                  <span>{priced.discount} %</span>
-                </div>
-                <div className="bom-total-row bom-total-net">
-                  <span>Total net HT</span>
-                  <strong>{formatEuro(priced.totalNet)}</strong>
-                </div>
-                {priced.missing > 0 && (
-                  <div className="bom-missing">
-                    {priced.missing} ligne(s) non chiffrée(s) : prix à demander
-                  </div>
-                )}
-                <p className="bom-mention">Hors éco-participation et écocontribution PMCB</p>
-              </div>
-            )}
-          </div>
-
-          <ManualAdd
-            onAdd={(input) => setProject((p) => ({ ...p, lines: addManualLine(p.lines, input) }))}
-          />
-        </aside>
       </main>
     </div>
   );
@@ -1272,20 +1284,18 @@ function BomRow({
           />
           <span>{line.unit}</span>
         </div>
-        {AFFICHER_PRIX && (
-          <div className="bom-price">
-            {unitPrice == null ? (
-              <span className="price-missing">prix à demander</span>
-            ) : (
-              <>
-                <span className="price-unit">
-                  {formatEuro(unitPrice)} / {line.unit}
-                </span>
-                <strong>{formatEuro(totalPrice ?? 0)}</strong>
-              </>
-            )}
-          </div>
-        )}
+        <div className="bom-price">
+          {unitPrice == null ? (
+            <span className="price-missing">prix à demander</span>
+          ) : (
+            <>
+              <span className="price-unit">
+                {formatEuro(unitPrice)} / {line.unit}
+              </span>
+              <strong>{formatEuro(totalPrice ?? 0)}</strong>
+            </>
+          )}
+        </div>
         {line.manual ? (
           <button type="button" className="link-btn" onClick={onDelete}>
             Supprimer
@@ -1383,7 +1393,7 @@ function ManualAdd({
               <button type="button" onClick={() => pick(r)}>
                 <span className="tariff-ref mono">Réf. {r.reference}</span>
                 <span className="tariff-label">{r.label ?? '—'}</span>
-                {AFFICHER_PRIX && r.priceHt != null && <strong>{formatEuro(r.priceHt)}</strong>}
+                {r.priceHt != null && <strong>{formatEuro(r.priceHt)}</strong>}
               </button>
             </li>
           ))}
