@@ -1333,57 +1333,75 @@ input {
   max-width: 640px;
 }
 
-.intro-logo {
+.intro-logo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 44px;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: #fff;
+  color: var(--navy);
   font-size: 2.6rem;
   font-weight: 900;
   letter-spacing: 0.18em;
-  padding: 8px 26px;
-  border-radius: 16px;
-  background: #fff;
-  color: var(--navy);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.intro-logo-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+}
+
+.intro-logo-btn:disabled {
+  cursor: default;
+}
+
+.intro-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.9s ease, opacity 0.4s ease;
+}
+
+.intro-revealed .intro-text {
+  max-height: 260px;
+  opacity: 1;
 }
 
 .intro-title {
   margin: 0;
   font-size: 1.5rem;
   font-weight: 800;
+  opacity: 0;
+  transform: translateY(-14px);
+  transition: transform 0.6s ease, opacity 0.6s ease;
 }
 
 .intro-sub {
   margin: 0;
   color: #bfdbfe;
   font-size: 0.95rem;
+  opacity: 0;
+  transform: translateY(-14px);
+  transition: transform 0.6s ease, opacity 0.6s ease;
 }
 
-.intro-btn {
-  margin-top: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 15px 26px;
-  border-radius: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  background: #fff;
-  color: var(--navy);
-  font-size: 1rem;
-  font-weight: 800;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
-  transition: transform 0.15s, box-shadow 0.15s;
+.intro-revealed .intro-title {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.15s;
 }
 
-.intro-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
-}
-
-.intro-btn:disabled {
-  opacity: 0.8;
-  cursor: default;
-}
-
-.intro-btn-arrow {
-  font-size: 1.1rem;
-  color: var(--accent);
+.intro-revealed .intro-sub {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.55s;
 }
 
 .categorie-card {
