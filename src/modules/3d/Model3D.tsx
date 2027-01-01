@@ -56,8 +56,17 @@ function creerSession(el: HTMLElement, modele: Modele3D, hauteur?: number): () =
     const w = Math.max(0.18, modele.largeur);
     const h = Math.max(0.18, modele.hauteur);
     const d = Math.max(0.04, modele.profondeur ?? 0.1);
+    // Cadrage serré sur le radiateur : environ la moitié de la hauteur de la vue,
+    // avec un peu de sol, de mur et de fenêtre autour.
+    cible = new THREE.Vector3(0, Math.min(1.45, Math.max(0.55, Y0 + h / 2 + 0.03)), 0);
+    const demiV = Math.tan((camera.fov * Math.PI) / 360);
+    const dY = (h * 1.45 + 0.5) / (2 * demiV);
+    const dX = (w * 1.6 + 0.6) / (2 * demiV * camera.aspect);
+    dist = Math.min(4.4, Math.max(1.0, dY, dX));
+    // Le mur s'étend au moins jusqu'aux bords de la vue pour ne jamais montrer de vide.
+    const largeurVue = 2 * dist * demiV * camera.aspect;
     racine.add(construireRadiateur(modele, m));
-    construirePiece(racine, w, Y0 + h, d);
+    construirePiece(racine, w, Y0 + h, d, Math.max(5.2, largeurVue + 0.8));
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0xb9a794, 0.7));
     const zMur = -(d / 2 + 0.055);
@@ -81,12 +90,6 @@ function creerSession(el: HTMLElement, modele: Modele3D, hauteur?: number): () =
     const reflet = new THREE.DirectionalLight(0xeaf1ff, 0.45);
     reflet.position.set(-3.0, 1.6, 2.2);
     scene.add(reflet);
-
-    cible = new THREE.Vector3(0, Math.min(1.3, Math.max(0.9, Y0 + h * 0.6)), 0);
-    const demi = Math.tan((camera.fov * Math.PI) / 360);
-    const dY = (h * 1.15 + 0.8) / (2 * demi);
-    const dX = 2.8 / (2 * demi * camera.aspect);
-    dist = Math.min(4.4, Math.max(2.2, dY, dX));
   } else {
     // Chaufferie : chaudières (cascade), fumisterie, pack hydraulique et décor.
     const res = construireChaufferies(m, modele.type, modele.options);

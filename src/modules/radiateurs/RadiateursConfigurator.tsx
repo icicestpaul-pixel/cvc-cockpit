@@ -93,7 +93,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
       <section className="card">
         <h2>{enCours ? 'Modifier le radiateur' : 'Radiateur'}</h2>
         <div className="rad-visuel">
-          <Vue3D modele={modele3DRadiateur(m, k)} hauteur={280} />
+          <Vue3D modele={modele3DRadiateur(m, k)} hauteur={340} />
           <p id="rad-visuel-info" className="hint">
             {m.nom}, {k.h} x {k.l} mm{k.profondeur ? `, ép. ${Math.round(k.profondeur)} mm` : ''}
           </p>

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { boite, geoPlaque, poser } from './base3d';
 
 /** Texture parquet : lames de bois avec joints et veines. */
-function textureParquet(): THREE.CanvasTexture {
+function textureParquet(repX: number, repZ: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
@@ -34,7 +34,7 @@ function textureParquet(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(3, 3);
+  t.repeat.set(repX, repZ);
   t.anisotropy = 8;
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -79,8 +79,7 @@ function rideau(g: THREE.Object3D, mat: THREE.Material, x: number, yTop: number,
  * Décor de pièce autour du radiateur : mur avec fenêtre, parquet, plinthes, tapis,
  * rideaux, tableau, plante et table d'appoint. Le mur est à z = -(d/2 + 0.055).
  */
-export function construirePiece(g: THREE.Object3D, wRad: number, yHaut: number, d: number): void {
-  const L = 4.8;
+export function construirePiece(g: THREE.Object3D, wRad: number, yHaut: number, d: number, L = 4.8): void {
   const H = 2.72;
   const zMur = -(d / 2 + 0.055);
   const profSol = 4.4;
@@ -129,14 +128,14 @@ export function construirePiece(g: THREE.Object3D, wRad: number, yHaut: number, 
   g.add(mur);
 
   // Ciel derrière la fenêtre.
-  const ciel = new THREE.Mesh(new THREE.PlaneGeometry(8, 5.5), new THREE.MeshBasicMaterial({ map: textureCiel() }));
-  ciel.position.set(0, 1.9, zMur - 1.2);
+  const ciel = new THREE.Mesh(new THREE.PlaneGeometry(winW + 1.8, winH + 1.8), new THREE.MeshBasicMaterial({ map: textureCiel() }));
+  ciel.position.set(winX, winSill + winH / 2, zMur - 0.9);
   g.add(ciel);
 
   // Parquet.
   const sol = new THREE.Mesh(
     new THREE.PlaneGeometry(L, profSol),
-    new THREE.MeshStandardMaterial({ map: textureParquet(), roughness: 0.58, metalness: 0.02 }),
+    new THREE.MeshStandardMaterial({ map: textureParquet(L / 1.6, profSol / 1.4), roughness: 0.58, metalness: 0.02 }),
   );
   sol.rotation.x = -Math.PI / 2;
   sol.position.set(0, 0, zSol);
