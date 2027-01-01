@@ -1154,13 +1154,10 @@ export default function App() {
                     <div className="pack-group-title">{group.label}</div>
                     <ul className="bom-list">
                       {group.lines.map((line) => {
-                        const price = priced.rows.get(line.key);
                         return (
                           <BomRow
                             key={line.key}
                             line={line}
-                            unitPrice={price?.unit ?? null}
-                            totalPrice={price?.total ?? null}
                             onQty={(q) =>
                               setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))
                             }
@@ -1229,15 +1226,11 @@ export default function App() {
 
 function BomRow({
   line,
-  unitPrice,
-  totalPrice,
   onQty,
   onToggle,
   onDelete,
 }: {
   line: BomLine;
-  unitPrice: number | null;
-  totalPrice: number | null;
   onQty: (q: number) => void;
   onToggle: () => void;
   onDelete: () => void;
@@ -1286,18 +1279,6 @@ function BomRow({
             aria-label={`Quantité ${line.designation}`}
           />
           <span>{line.unit}</span>
-        </div>
-        <div className="bom-price">
-          {unitPrice == null ? (
-            <span className="price-missing">prix à demander</span>
-          ) : (
-            <>
-              <span className="price-unit">
-                {formatEuro(unitPrice)} / {line.unit}
-              </span>
-              <strong>{formatEuro(totalPrice ?? 0)}</strong>
-            </>
-          )}
         </div>
         {line.manual ? (
           <button type="button" className="link-btn" onClick={onDelete}>
@@ -1396,7 +1377,6 @@ function ManualAdd({
               <button type="button" onClick={() => pick(r)}>
                 <span className="tariff-ref mono">Réf. {r.reference}</span>
                 <span className="tariff-label">{r.label ?? '—'}</span>
-                {r.priceHt != null && <strong>{formatEuro(r.priceHt)}</strong>}
               </button>
             </li>
           ))}
