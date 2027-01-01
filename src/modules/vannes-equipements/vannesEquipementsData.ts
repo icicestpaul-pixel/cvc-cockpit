@@ -4,6 +4,8 @@
  * Les références « à compléter » attendent les codes Cosmac des familles non fournies.
  */
 
+import { EQUIPEMENTS_2026 } from './catalogue2026';
+
 export type FamilleId = 'papillons' | 'sphere' | 'soupape' | 'clapets' | 'filtres' | 'manchettes';
 
 export type MontageType =
@@ -16,6 +18,8 @@ export type MontageType =
 export type EquivalenceDn = { dn: number; inches: string | null; innerMm: number; outerMm: number };
 
 export const DIAMETER_EQUIVALENCES: EquivalenceDn[] = [
+  { dn: 8, inches: '1/4"', innerMm: 8, outerMm: 13.5 },
+  { dn: 10, inches: '3/8"', innerMm: 10, outerMm: 17.2 },
   { dn: 15, inches: '1/2"', innerMm: 15, outerMm: 21.7 },
   { dn: 20, inches: '3/4"', innerMm: 20, outerMm: 26.9 },
   { dn: 25, inches: '1"', innerMm: 25, outerMm: 33.7 },
@@ -26,10 +30,10 @@ export const DIAMETER_EQUIVALENCES: EquivalenceDn[] = [
   { dn: 80, inches: '3"', innerMm: 80, outerMm: 88.9 },
   { dn: 100, inches: '4"', innerMm: 102, outerMm: 114.3 },
   { dn: 125, inches: '5"', innerMm: 125, outerMm: 139.7 },
-  { dn: 150, inches: null, innerMm: 150, outerMm: 168.3 },
-  { dn: 200, inches: null, innerMm: 200, outerMm: 219.1 },
-  { dn: 250, inches: null, innerMm: 250, outerMm: 273.0 },
-  { dn: 300, inches: null, innerMm: 300, outerMm: 323.9 },
+  { dn: 150, inches: '6"', innerMm: 150, outerMm: 168.3 },
+  { dn: 200, inches: '8"', innerMm: 200, outerMm: 219.1 },
+  { dn: 250, inches: '10"', innerMm: 250, outerMm: 273.0 },
+  { dn: 300, inches: '12"', innerMm: 300, outerMm: 323.9 },
 ];
 
 export const EQUIVALENCE_PAR_DN: Record<number, EquivalenceDn> = Object.fromEntries(
@@ -39,7 +43,7 @@ export const EQUIVALENCE_PAR_DN: Record<number, EquivalenceDn> = Object.fromEntr
 export const FAMILLES: { id: FamilleId; label: string; hint: string }[] = [
   { id: 'papillons', label: 'Vannes papillons', hint: 'Oreilles de centrage, oreilles taraudées, motorisées' },
   { id: 'sphere', label: 'Vannes à sphère & Antithermosiphon', hint: 'Taraudées laiton ou inox' },
-  { id: 'soupape', label: 'Robinets à soupape & Vannes à opercule', hint: 'Taraudés bronze / laiton, fonte à brides' },
+  { id: 'soupape', label: 'Robinets à soupape & Vannes à opercule', hint: 'Taraudés bronze / laiton, fonte à brides PN16' },
   { id: 'clapets', label: 'Clapets de non-retour', hint: 'Taraudés, fonte à brides, sandwich double battants' },
   { id: 'filtres', label: 'Filtres à tamis', hint: 'Taraudés laiton, fonte à brides PN16 ACS' },
   { id: 'manchettes', label: 'Manchettes d’écartement', hint: 'À brides NF 29323 et DIN 3202 F4 avec purge' },
@@ -59,14 +63,14 @@ export const MONTAGE_KIT: Record<MontageType, string> = {
   WAFER_LUG_CENTERING: 'Kit automatique : 2 brides + tirants + écrous. Aucun joint : l’étanchéité est assurée par la manchette EPDM de la vanne papillon.',
   LUG_TAPPED: 'Kit automatique : 2 brides + vis H TH 6.8 (une vis par trou et par côté). Aucun joint : étanchéité par la manchette EPDM.',
   FLANGED_STANDARD: 'Kit automatique : 2 brides + 2 joints fibre ACS rose 2 mm + boulons TH 6.8 pour les 2 brides.',
-  WAFER_CHECK_VALVE: 'Kit automatique : 2 brides + tirants traversants + écrous adaptés à l’épaisseur entre-brides. Joint EPDM intégré au corps.',
+  WAFER_CHECK_VALVE: 'Kit automatique : 2 brides + 2 joints fibre ACS rose 2 mm + tirants et écrous. Longueur des tirants à confirmer selon l’épaisseur du clapet.',
 };
 
 /** Infobulle de la ligne « 0 × Joint » selon le montage. */
 export const JOINT_SANS: Partial<Record<MontageType, string>> = {
   WAFER_LUG_CENTERING: 'Sans joint : étanchéité assurée par la manchette EPDM de la vanne papillon',
   LUG_TAPPED: 'Sans joint : étanchéité assurée par la manchette EPDM de la vanne papillon',
-  WAFER_CHECK_VALVE: 'Joint EPDM intégré au corps du clapet. Cochez l’option pour ajouter 2 joints fibre ACS rose.',
+  WAFER_CHECK_VALVE: 'Joints retirés à ta demande. Recoche l’option pour remettre 2 joints fibre ACS rose.',
 };
 
 // Joints fibre ACS rose 2 mm (à l'unité) - Nord Picardie Joints
@@ -121,10 +125,10 @@ export const FLANGES_CATALOG: Record<BrideType, BrideFamille> = {
       80: { cosmac: 'F27806', ref: '2121080', pn: '10/16' },
       100: { cosmac: 'F26353', ref: '2121101', pn: '10/16' },
       125: { cosmac: 'F27807', ref: '2121126', pn: '10/16' },
-      150: { cosmac: 'F27807-150', ref: '2121150', pn: '10/16' },
+      150: { cosmac: '', ref: '2121150', pn: '10/16' },
       200: { cosmac: 'F27810', ref: '2121201', pn: '16' },
       250: { cosmac: 'F27812', ref: '2121251', pn: '16' },
-      300: { cosmac: 'F27812-300', ref: '2121301', pn: '16' },
+      300: { cosmac: '', ref: '2121301', pn: '16' },
     },
   },
   taraudee_din: {
@@ -187,7 +191,7 @@ const boulon = (dim: string, ref: string, cosmac: string, alerte?: string): Boul
 const lesDeux = (b: BoulonZingue): Record<Pn, BoulonZingue> => ({ PN10: b, PN16: b });
 
 /**
- * Trous par bride (perçage EN 1092-1, PN10/PN16) : 4 jusqu'au DN50, 8 du DN65 au DN150,
+ * Trous par bride (perçage EN 1092-1, PN10/PN16) : 4 jusqu'au DN65, 8 du DN80 au DN150,
  * puis 8 (PN10) ou 12 (PN16) au DN200, et 12 au DN250 et DN300.
  */
 export const FLANGE_HOLES: Record<number, Record<Pn, number>> = {
@@ -206,9 +210,7 @@ const B1250 = boulon('M12x50', 'B1250Z', 'F14888');
 const B1660 = boulon('M16x60', 'B1660Z', 'F14891');
 const B1670 = boulon('M16x70', 'B1670Z', 'F14892');
 const B2080 = boulon('M20x80', 'B2080Z', 'F14894');
-const B2080_LIMITE = boulon('M20x80', 'B2080Z', 'F14894', 'Longueur limite pour 2 brides + joint : prévoir M20x85 à M20x90');
 const B2490 = boulon('M24x90', 'B2490Z', 'F14895');
-const B2490_LIMITE = boulon('M24x90', 'B2490Z', 'F14895', 'Longueur limite pour 2 brides + joint : prévoir M24x100');
 const V1630 = boulon('M16x30', 'V1630Z', 'F14917');
 const V1635 = boulon('M16x35', 'V1635Z', 'F14918');
 const V1640 = boulon('M16x40', 'V1640Z', 'F14919');
@@ -216,18 +218,24 @@ const V2045 = boulon('M20x45', 'V2045Z', 'F14920');
 const V2080 = boulon('M20x80', 'V2080Z', 'F14921');
 const V2480 = boulon('M24x80', 'V2480Z', 'F14922');
 
+/** Boulon plus long que le tableau de la page 262 : la taille du tableau n'a pas de code Cosmac connu. */
+const plusLong = (b: BoulonZingue, tableau: string): BoulonZingue => ({
+  ...b,
+  alerte: `le tableau p. 262 indique ${tableau}, code Cosmac non fourni ; ${b.dim} retenu`,
+});
+
 /**
- * Boulons pour l'assemblage de 2 brides : 1 boulon par trou et par bride.
- * Le diamètre suit le perçage EN 1092-1 : M12 au DN15-25, M16 du DN32 au DN125,
- * M20 au DN150 et DN200, M24 au DN250 et DN300 en PN16 (M20 en PN10).
+ * Boulons pour l'assemblage de 2 brides, d'après le tableau p. 262 du catalogue 2026-2027.
+ * DN80 à DN125 : lignes masquées sur la photo, M16x70 conservé et à vérifier.
  */
 export const STANDARD_FLANGE_BOLTS: Record<number, Record<Pn, BoulonZingue>> = {
   15: lesDeux(B1250), 20: lesDeux(B1250), 25: lesDeux(B1250),
-  32: lesDeux(B1660), 40: lesDeux(B1660), 50: lesDeux(B1660),
-  65: lesDeux(B1670), 80: lesDeux(B1670), 100: lesDeux(B1670), 125: lesDeux(B1670),
-  150: lesDeux(B2080), 200: lesDeux(B2080_LIMITE),
+  32: lesDeux(plusLong(B1660, 'M16x50')), 40: lesDeux(B1660), 50: lesDeux(B1660), 65: lesDeux(B1660),
+  80: lesDeux(B1670), 100: lesDeux(B1670), 125: lesDeux(B1670),
+  150: lesDeux(plusLong(B2080, 'M20x70')),
+  200: { PN10: plusLong(B2080, 'M20x70'), PN16: B2080 },
   250: { PN10: B2080, PN16: B2490 },
-  300: { PN10: B2080_LIMITE, PN16: B2490_LIMITE },
+  300: { PN10: B2080, PN16: B2490 },
 };
 
 /**
@@ -243,12 +251,12 @@ export const LUG_SCREWS: Record<number, Record<Pn, BoulonZingue>> = {
 };
 
 /** Robinet de rinçage filtre EZfitt (option des filtres à brides). */
-export const RINCAGE_FILTRE: Record<'1/2' | '3/4', { cosmac: string; label: string }> = {
-  '1/2': { cosmac: 'P56960', label: 'Robinet de rinçage filtre EZfitt 1/2"' },
-  '3/4': { cosmac: 'P56961', label: 'Robinet de rinçage filtre EZfitt 3/4"' },
+export const RINCAGE_FILTRE: Record<'1/2' | '3/4', { cosmac: string; ref: string; label: string }> = {
+  '1/2': { cosmac: 'P56960', ref: '19212', label: 'Robinet de rinçage filtre EZfitt 1/2"' },
+  '3/4': { cosmac: 'P56961', ref: '19213', label: 'Robinet de rinçage filtre EZfitt 3/4"' },
 };
 
-export const rinçagePourDn = (dn: number): { cosmac: string; label: string } =>
+export const rinçagePourDn = (dn: number): { cosmac: string; ref: string; label: string } =>
   dn <= 100 ? RINCAGE_FILTRE['1/2'] : RINCAGE_FILTRE['3/4'];
 
 export type VarianteEquipement = { dn: number; cosmac: string; ref: string };
@@ -268,14 +276,12 @@ export type Equipement = {
   optionRincage?: boolean;
   /** Catalogue Cosmac d'où viennent les codes ("Cosmac 2014", "Les Essentiels 2017"). */
   source?: string;
+  /** Page du catalogue 2026-2027. */
+  page?: string;
   variantes: VarianteEquipement[];
 };
 
-/** Variantes sans codes Cosmac : à compléter dans ce fichier. */
-const variantesACloturer = (dns: number[], refPrefixe: string): VarianteEquipement[] =>
-  dns.map((dn) => ({ dn, cosmac: '', ref: `${refPrefixe}-DN${dn}` }));
-
-export const EQUIPEMENTS: Equipement[] = [
+const EQUIPEMENTS_INITIAUX: Equipement[] = [
   // ---------- 1. Vannes papillons (COSMAC p. 260-261) ----------
   {
     id: 'tec-cent-ch', famille: 'papillons', sousFamille: 'wafer', marque: 'Tecofi', montage: 'WAFER_LUG_CENTERING', acs: false,
@@ -323,35 +329,37 @@ export const EQUIPEMENTS: Equipement[] = [
   },
   {
     id: 'tec-tar-acs', famille: 'papillons', sousFamille: 'lug', marque: 'Tecofi', montage: 'LUG_TAPPED', acs: true,
+    codesACompleter: true,
     nom: 'Vanne papillon oreilles taraudées GGG40 — Papillon Inox 316 ACS',
     caracteristiques: 'Corps fonte GGG40 époxy bleu • Papillon inox 316 • Manchette EPDM ACS • +130 °C • PN10/16 • Levier',
     variantes: [
-      { dn: 40, cosmac: 'VPG4649-040', ref: 'VPG4649-02EP0040' },
-      { dn: 50, cosmac: 'VPG4649-050', ref: 'VPG4649-02EP0050' },
-      { dn: 65, cosmac: 'VPG4649-065', ref: 'VPG4649-02EP0065' },
-      { dn: 80, cosmac: 'VPG4649-080', ref: 'VPG4649-02EP0080' },
-      { dn: 100, cosmac: 'VPG4649-100', ref: 'VPG4649-02EP0100' },
-      { dn: 125, cosmac: 'VPG4649-125', ref: 'VPG4649-02EP0125' },
-      { dn: 150, cosmac: 'VPG4649-150', ref: 'VPG4649-02EP0150' },
-      { dn: 200, cosmac: 'VPG4649-200', ref: 'VPG4649-02EP0200' },
-      { dn: 250, cosmac: 'VPG4649-250', ref: 'VPG4649-02EP0250' },
-      { dn: 300, cosmac: 'VPG4649-300', ref: 'VPG4649-02EP0300' },
+      { dn: 40, cosmac: '', ref: 'VPG4649-02EP0040' },
+      { dn: 50, cosmac: '', ref: 'VPG4649-02EP0050' },
+      { dn: 65, cosmac: '', ref: 'VPG4649-02EP0065' },
+      { dn: 80, cosmac: '', ref: 'VPG4649-02EP0080' },
+      { dn: 100, cosmac: '', ref: 'VPG4649-02EP0100' },
+      { dn: 125, cosmac: '', ref: 'VPG4649-02EP0125' },
+      { dn: 150, cosmac: '', ref: 'VPG4649-02EP0150' },
+      { dn: 200, cosmac: '', ref: 'VPG4649-02EP0200' },
+      { dn: 250, cosmac: '', ref: 'VPG4649-02EP0250' },
+      { dn: 300, cosmac: '', ref: 'VPG4649-02EP0300' },
     ],
   },
   {
     id: 'tec-tar-red-acs', famille: 'papillons', sousFamille: 'lug', marque: 'Tecofi', montage: 'LUG_TAPPED', acs: true,
+    codesACompleter: true,
     nom: 'Vanne papillon oreilles taraudées GS — Inox 316 ACS, réducteur manuel',
     caracteristiques: 'Corps fonte GS époxy bleu • Papillon inox 316 • Manchette EPDM ACS • +130 °C • PN10/16 • Réducteur manuel',
     variantes: [
-      { dn: 150, cosmac: 'VPG4649-08-150', ref: 'VPG4649-08EP0150' },
-      { dn: 200, cosmac: 'VPG4649-08-200', ref: 'VPG4649-08EP0200' },
-      { dn: 250, cosmac: 'VPG4649-08-250', ref: 'VPG4649-08EP0250' },
-      { dn: 300, cosmac: 'VPG4649-08-300', ref: 'VPG4649-08EP0300' },
+      { dn: 150, cosmac: '', ref: 'VPG4649-08EP0150' },
+      { dn: 200, cosmac: '', ref: 'VPG4649-08EP0200' },
+      { dn: 250, cosmac: '', ref: 'VPG4649-08EP0250' },
+      { dn: 300, cosmac: '', ref: 'VPG4649-08EP0300' },
     ],
   },
   {
-    id: 'wat-xylia-tar', famille: 'papillons', sousFamille: 'lug', marque: 'Watts', montage: 'LUG_TAPPED', acs: false,
-    nom: 'Vanne papillon XYLIA poignée crantée fonte FG — Oreilles taraudées',
+    id: 'wat-xylia-tar', famille: 'papillons', sousFamille: 'wafer', marque: 'Watts', montage: 'WAFER_LUG_CENTERING', acs: false, page: 'p. 260',
+    nom: 'Vanne papillon XYLIA poignée crantée fonte FG — Oreilles de centrage',
     caracteristiques: 'Corps fonte FG noire époxy • Papillon fonte époxy / inox (DN50) • Manchette EPDM non ACS • +120 °C • PN10/16 • Levier',
     variantes: [
       { dn: 50, cosmac: 'P006X3', ref: '149G34903P' },
@@ -364,8 +372,8 @@ export const EQUIPEMENTS: Equipement[] = [
     ],
   },
   {
-    id: 'wat-xylia-red', famille: 'papillons', sousFamille: 'lug', marque: 'Watts', montage: 'LUG_TAPPED', acs: false,
-    nom: 'Vanne papillon XYLIA à réducteur manuel — Oreilles taraudées',
+    id: 'wat-xylia-red', famille: 'papillons', sousFamille: 'wafer', marque: 'Watts', montage: 'WAFER_LUG_CENTERING', acs: false, page: 'p. 260',
+    nom: 'Vanne papillon XYLIA à réducteur manuel — Oreilles de centrage',
     caracteristiques: 'Corps fonte FG noire époxy • Papillon fonte époxy • Manchette EPDM non ACS • +120 °C • PN10/16 • Réducteur manuel',
     variantes: [
       { dn: 125, cosmac: 'P001KG', ref: '149G34927R' },
@@ -376,7 +384,7 @@ export const EQUIPEMENTS: Equipement[] = [
     ],
   },
   {
-    id: 'wat-sylax-mot', famille: 'papillons', sousFamille: 'motorisee', marque: 'Watts', montage: 'WAFER_LUG_CENTERING', acs: false,
+    id: 'wat-sylax-mot', famille: 'papillons', sousFamille: 'motorisee', marque: 'Watts', montage: 'WAFER_LUG_CENTERING', acs: false, page: 'p. 260',
     nom: 'Vanne papillon SYLAX motorisée électrique (cascade) — Oreilles de centrage',
     caracteristiques: 'Corps fonte époxy bleu Watts • Papillon inox (DN32/40) ou fonte FGS • Manchette EPDM • +120 °C • PN10/16 • Motorisation électrique',
     variantes: [
@@ -388,7 +396,7 @@ export const EQUIPEMENTS: Equipement[] = [
     ],
   },
   {
-    id: 'wat-sylax2', famille: 'papillons', sousFamille: 'wafer', marque: 'Watts', montage: 'WAFER_LUG_CENTERING', acs: false,
+    id: 'wat-sylax2', famille: 'papillons', sousFamille: 'wafer', marque: 'Watts', montage: 'WAFER_LUG_CENTERING', acs: false, page: 'p. 260',
     nom: 'Vanne papillon SYLAX2 fonte — Oreilles de centrage',
     caracteristiques: 'Corps fonte époxy bleu foncé • Papillon fonte FGS • Manchette EPDM • +120 °C • PN10/16 • Levier',
     variantes: [
@@ -399,7 +407,7 @@ export const EQUIPEMENTS: Equipement[] = [
     ],
   },
   {
-    id: 'wat-xylia-cent', famille: 'papillons', sousFamille: 'wafer', marque: 'Watts', montage: 'WAFER_LUG_CENTERING', acs: false,
+    id: 'wat-xylia-cent', famille: 'papillons', sousFamille: 'wafer', marque: 'Watts', montage: 'WAFER_LUG_CENTERING', acs: false, page: 'p. 260',
     nom: 'Vanne papillon oreilles de centrage XYLIA fonte FGL — Papillon époxy',
     caracteristiques: 'Corps fonte FGL noire • Papillon fonte époxy • Manchette EPDM non ACS • +120 °C • PN10/16 • Levier',
     variantes: [
@@ -442,16 +450,10 @@ export const EQUIPEMENTS: Equipement[] = [
       { dn: 50, cosmac: 'F62884', ref: '706009' },
     ],
   },
-  {
-    id: 'antithermo-laiton', famille: 'sphere', marque: 'Sferaco', montage: 'THREADED', acs: true, codesACompleter: true,
-    nom: 'Vanne antithermosiphon laiton (boucle ECS)',
-    caracteristiques: 'Corps laiton • Clapet antithermosiphon • Déclenchement 43 °C • 10 bar • Taraudée mâle / femelle',
-    variantes: variantesACloturer([15, 20, 25], 'VAT'),
-  },
 
   // ---------- 3. Robinets à soupape & Vannes à opercule ----------
   {
-    id: 'soupape-taraudee', famille: 'soupape', marque: 'Sferaco', montage: 'THREADED', acs: false, source: 'Cosmac 2014',
+    id: 'soupape-taraudee', famille: 'soupape', marque: 'Sferaco', montage: 'THREADED', acs: false, page: 'p. 263',
     nom: 'Robinet à soupape taraudé bronze, chapeau vissé (série 460)',
     caracteristiques: 'Corps bronze • Clapet métal • Tige montante • PN16 • TMS 150 °C • Femelle / femelle BSP',
     variantes: [
@@ -482,7 +484,7 @@ export const EQUIPEMENTS: Equipement[] = [
     ],
   },
   {
-    id: 'opercule-laiton', famille: 'soupape', marque: 'Sferaco', montage: 'THREADED', acs: false, source: 'Les Essentiels 2017',
+    id: 'opercule-laiton', famille: 'soupape', marque: 'Sferaco', montage: 'THREADED', acs: false, page: 'p. 263',
     nom: 'Vanne à opercule laiton taraudée (série 102)',
     caracteristiques: 'Corps laiton • Passage intégral • PN16 • TMS 80 °C • Femelle / femelle BSP',
     variantes: [
@@ -523,15 +525,16 @@ export const EQUIPEMENTS: Equipement[] = [
     ],
   },
   {
-    id: 'clapet-fonte-taraude', famille: 'clapets', marque: 'Sferaco', montage: 'THREADED', acs: false, source: 'Cosmac 2014',
+    id: 'clapet-fonte-taraude', famille: 'clapets', marque: 'Sferaco', montage: 'THREADED', acs: false, page: 'p. 265',
     nom: 'Clapet à boule fonte taraudé PN10 (série 335)',
-    caracteristiques: 'Corps fonte • Bille • PN10 • TMS 80 °C • Liquides chargés • Taraudé BSP',
+    caracteristiques: 'Corps fonte GJS • Bille • PN10 • TMS 70 °C • Liquides chargés • Taraudé BSP',
     variantes: [
       { dn: 25, cosmac: 'F11392', ref: '335006' },
       { dn: 32, cosmac: 'F03974', ref: '335007' },
       { dn: 40, cosmac: 'F03975', ref: '335008' },
       { dn: 50, cosmac: 'F03976', ref: '335009' },
       { dn: 65, cosmac: 'F03977', ref: '335010' },
+      { dn: 80, cosmac: 'F30104', ref: '335011' },
     ],
   },
   {
@@ -652,4 +655,11 @@ export const EQUIPEMENTS: Equipement[] = [
       { dn: 200, cosmac: 'F17131', ref: 'CED200' },
     ],
   },
+];
+
+/** Catalogue 2026-2027 d'abord, puis les références reprises d'anciens catalogues (champ source). */
+export const EQUIPEMENTS: Equipement[] = [
+  ...EQUIPEMENTS_INITIAUX.filter((e) => !e.source),
+  ...EQUIPEMENTS_2026,
+  ...EQUIPEMENTS_INITIAUX.filter((e) => e.source),
 ];

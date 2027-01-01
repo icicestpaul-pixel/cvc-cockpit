@@ -6,6 +6,7 @@ import {
   FLANGES_CATALOG,
   MONTAGE_KIT,
   MONTAGE_LABELS,
+  trousParBride,
   type BrideType,
   type Equipement,
   type FamilleId,
@@ -104,7 +105,7 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
   const maj = (patch: Partial<ChoixVanne>): void => setBrouillon((d) => ({ ...d, ...patch }));
 
   const choisir = (e: Equipement): void => {
-    setBrouillon({ ...VANNE_VIDE, equipementId: e.id, dn: e.variantes[0].dn });
+    setBrouillon({ ...VANNE_VIDE, equipementId: e.id, dn: e.variantes[0].dn, jointsSandwich: e.montage === 'WAFER_CHECK_VALVE' });
   };
 
   const valider = (devis = false): void => {
@@ -160,8 +161,12 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
           ))}
         </div>
         <p className="hint">{infoFamille?.hint}</p>
+        {[false, true].map((ancien) => {
+          const cartes = familleEquipements.filter((e) => Boolean(e.source) === ancien);
+          if (cartes.length === 0) return null;
+          const grille = (
         <div className="choice-grid two">
-          {familleEquipements.map((e) => (
+          {cartes.map((e) => (
             <div
               key={e.id}
               className={`choice menu-card ${e.id === eq?.id ? 'choice-on' : ''}`}
@@ -194,6 +199,16 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
             </div>
           ))}
         </div>
+          );
+          return ancien ? (
+            <details key="ancien" className="question" open={Boolean(eq?.source) || undefined}>
+              <summary>Références d’anciens catalogues, à confirmer ({cartes.length})</summary>
+              {grille}
+            </details>
+          ) : (
+            <div key="actuel">{grille}</div>
+          );
+        })}
       </section>
 
       {eq && (
@@ -254,8 +269,14 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
                       <p className="hint">
                         {x.pn === 'PN16'
                           ? 'PN16 : 12 trous par bride.'
-                          : 'PN10 : 8 trous par bride.'}
+                          : `PN10 : ${trousParBride(x.dn, 'PN10')} trous par bride.`}
                       </p>
+                      {x.pn === 'PN10' && (
+                        <p className="bom-warning">
+                          Les brides du catalogue sont percées en PN16 à partir du DN200 : elles ne vont pas avec un
+                          équipement PN10.
+                        </p>
+                      )}
                     </div>
                   )}
                   <div className="question">
@@ -303,11 +324,11 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
                         <span>Ajouter 2 joints fibre ACS rose 2 mm</span>
                       </label>
                       <p className="hint">
-                        Par défaut 0 joint : le joint EPDM est intégré au corps du clapet.
+                        Comptés par défaut. Décoche si le clapet a déjà ses joints sur les deux faces.
                       </p>
                     </div>
                   )}
-                  {eq.optionRincage && (
+                  {eq.optionRincage && x.dn >= 50 && (
                     <div className="question">
                       <div className="question-title">Option du filtre à brides</div>
                       <label className="van-check">
