@@ -14,6 +14,11 @@ import {
   cloudEnabled,
   cloudList,
   cloudSave,
+  currentSession,
+  onAuthChange,
+  signIn,
+  signOut,
+  signUp,
   type CloudProject,
 } from './core/supabase';
 import Configurator from './modules/chaudieres-atlantic/Configurator';
@@ -60,12 +65,21 @@ export default function App() {
   const [project, setProject] = useState<Project>(initial.project);
   const [cloudId, setCloudId] = useState<string | null>(initial.cloudId);
 
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const [cloudMsg, setCloudMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [showCloud, setShowCloud] = useState(false);
   const [cloudRows, setCloudRows] = useState<CloudProject[]>([]);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
+
+  const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authInfo, setAuthInfo] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -88,15 +102,80 @@ export default function App() {
     }));
   }, [answers]);
 
+  useEffect(() => {
+    void currentSession().then((s) => setUserEmail(s?.user.email ?? null));
+    const unsubscribe = onAuthChange((s) => {
+      setUserEmail(s?.user.email ?? null);
+      if (!s) setCloudId(null);
+    });
+    return unsubscribe;
+  }, []);
+
   const visible = useMemo(() => project.lines, [project.lines]);
   const activeCount = visible.filter((l) => !l.removed).length;
   const totalUnits = visible
     .filter((l) => !l.removed)
     .reduce((sum, l) => sum + l.qty, 0);
 
+  function openAuth(mode: 'signin' | 'signup' = 'signin'): void {
+    setAuthMode(mode);
+    setAuthError(null);
+    setAuthInfo(null);
+    setShowAuth(true);
+  }
+
+  async function handleAuthSubmit(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    if (!cloudEnabled) {
+      setAuthError('Supabase non configuré.');
+      return;
+    }
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthInfo(null);
+    try {
+      if (authMode === 'signin') {
+        await signIn(authEmail.trim(), authPassword);
+        setShowAuth(false);
+        setAuthPassword('');
+        setCloudMsg('Connexion réussie.');
+      } else {
+        const res = await signUp(authEmail.trim(), authPassword);
+        if (res.needsConfirmation) {
+          setAuthInfo(
+            'Compte créé. Ouvre le lien reçu par e-mail pour confirmer, puis connecte-toi.',
+          );
+        } else {
+          setShowAuth(false);
+          setAuthPassword('');
+          setCloudMsg('Compte créé et connecté.');
+        }
+      }
+    } catch (err) {
+      setAuthError(errorText(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleSignOut(): Promise<void> {
+    try {
+      await signOut();
+      setCloudId(null);
+      setCloudMsg('Déconnecté.');
+    } catch (e) {
+      setCloudMsg('Échec de la déconnexion : ' + errorText(e));
+    }
+  }
+
   async function handleSave(): Promise<void> {
     if (!cloudEnabled) {
       setCloudMsg('Supabase non configuré : variables VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY absentes.');
+      return;
+    }
+    if (!userEmail) {
+      setCloudMsg('Connecte-toi pour enregistrer le projet.');
+      openAuth('signin');
       return;
     }
     if (!project.name.trim()) {
@@ -122,6 +201,15 @@ export default function App() {
   }
 
   async function openCloud(): Promise<void> {
+    if (!cloudEnabled) {
+      setCloudMsg('Supabase non configuré.');
+      return;
+    }
+    if (!userEmail) {
+      setCloudMsg('Connecte-toi pour ouvrir un projet.');
+      openAuth('signin');
+      return;
+    }
     setShowCloud(true);
     setCloudLoading(true);
     setCloudError(null);
@@ -183,20 +271,35 @@ export default function App() {
           />
         </div>
         <div className="cloud-actions">
-          <span className={`cloud-dot ${cloudEnabled ? 'cloud-ok' : 'cloud-off'}`}>
-            {cloudEnabled ? 'Supabase connecté' : 'Local seulement'}
+          <span className={`cloud-dot ${userEmail ? 'cloud-ok' : 'cloud-off'}`}>
+            {userEmail ? userEmail : cloudEnabled ? 'Non connecté' : 'Local seulement'}
           </span>
-          <button type="button" className="btn btn-light btn-sm" onClick={openCloud}>
-            Ouvrir
-          </button>
-          <button
-            type="button"
-            className="btn btn-light btn-sm"
-            onClick={handleSave}
-            disabled={busy}
-          >
-            {busy ? 'Enregistrement…' : cloudId ? 'Mettre à jour' : 'Enregistrer'}
-          </button>
+          {userEmail ? (
+            <>
+              <button type="button" className="btn btn-light btn-sm" onClick={openCloud}>
+                Ouvrir
+              </button>
+              <button
+                type="button"
+                className="btn btn-light btn-sm"
+                onClick={handleSave}
+                disabled={busy}
+              >
+                {busy ? 'Enregistrement…' : cloudId ? 'Mettre à jour' : 'Enregistrer'}
+              </button>
+              <button type="button" className="btn btn-light btn-sm" onClick={handleSignOut}>
+                Déconnexion
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-light btn-sm"
+              onClick={() => openAuth('signin')}
+            >
+              Se connecter
+            </button>
+          )}
           {cloudMsg && (
             <button
               type="button"
@@ -210,11 +313,79 @@ export default function App() {
         </div>
       </header>
 
+      {showAuth && (
+        <div className="modal-backdrop" onClick={() => setShowAuth(false)}>
+          <div className="modal modal-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h2>{authMode === 'signin' ? 'Connexion' : 'Créer un compte'}</h2>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setShowAuth(false)}
+              >
+                Fermer
+              </button>
+            </div>
+            <p className="hint">
+              Le compte sert uniquement à ranger tes projets dans Supabase. Chaque utilisateur ne
+              voit que ses propres projets.
+            </p>
+            <form className="auth-form" onSubmit={handleAuthSubmit}>
+              <label>
+                Adresse e-mail
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder="prenom@exemple.fr"
+                />
+              </label>
+              <label>
+                Mot de passe
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'}
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="6 caractères minimum"
+                />
+              </label>
+              {authError && <p className="cloud-error">Erreur : {authError}</p>}
+              {authInfo && <p className="auth-info">{authInfo}</p>}
+              <div className="auth-actions">
+                <button type="submit" className="btn btn-primary" disabled={authBusy}>
+                  {authBusy
+                    ? 'Patient…'
+                    : authMode === 'signin'
+                      ? 'Se connecter'
+                      : 'Créer le compte'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
+                    setAuthError(null);
+                    setAuthInfo(null);
+                  }}
+                >
+                  {authMode === 'signin' ? 'Créer un compte' : 'J’ai déjà un compte'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {showCloud && (
         <div className="modal-backdrop" onClick={() => setShowCloud(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h2>Projets dans Supabase</h2>
+              <h2>Mes projets dans Supabase</h2>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowCloud(false)}>
                 Fermer
               </button>
