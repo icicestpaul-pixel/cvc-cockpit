@@ -1285,3 +1285,180 @@ input {
 .rad-marque { display: inline-flex; align-items: center; gap: 6px; margin: 4px 16px 4px 0; }
 #rad-ajouter, #dp-pdf { margin-top: 14px; }
 @media (max-width: 640px) { .rad-compat { grid-template-columns: 84px minmax(0, 1fr); } .rad-compat span:last-child { grid-column: 1 / -1; } }
+
+/* Écran d'entrée BIRD et catégories du menu principal */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  perspective: 1200px;
+  overflow: hidden;
+}
+
+.intro-curtain {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 20%, #1d4ed8, #071936 65%);
+  transform-origin: top center;
+  animation: intro-open 0.6s ease both;
+}
+
+.intro-unfolding .intro-curtain {
+  animation: intro-unroll 0.9s cubic-bezier(0.6, 0.05, 0.3, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes intro-open {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes intro-unroll {
+  0% { transform: rotateX(0deg) scaleY(1); opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: rotateX(-82deg) scaleY(0.2); opacity: 0; }
+}
+
+.intro-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  color: #fff;
+  max-width: 640px;
+}
+
+.intro-logo {
+  font-size: 2.6rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  padding: 8px 26px;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--navy);
+}
+
+.intro-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.intro-sub {
+  margin: 0;
+  color: #bfdbfe;
+  font-size: 0.95rem;
+}
+
+.intro-btn {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 26px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: #fff;
+  color: var(--navy);
+  font-size: 1rem;
+  font-weight: 800;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.intro-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+}
+
+.intro-btn:disabled {
+  opacity: 0.8;
+  cursor: default;
+}
+
+.intro-btn-arrow {
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+
+.categorie-card {
+  gap: 14px;
+}
+
+.categorie-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.categorie-icone {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  border: 1px solid #bfdbfe;
+  color: var(--navy-2);
+}
+
+.categorie-icone-sm {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 2px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid #bfdbfe;
+  color: var(--navy-2);
+}
+
+.categorie-titre h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.marque-chip {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--navy-2);
+  background: #e0ecff;
+  border-radius: 99px;
+  padding: 2px 9px;
+}
+
+.options-liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.option-pill {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.option-pill small {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--muted);
+}

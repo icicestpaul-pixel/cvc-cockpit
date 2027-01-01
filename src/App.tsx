@@ -27,6 +27,8 @@ import Configurator from './modules/chaudieres-atlantic/Configurator';
 import RubisConfigurator from './modules/rubis-atlantic/RubisConfigurator';
 import RadiateursConfigurator from './modules/radiateurs/RadiateursConfigurator';
 import { Bouton3D } from './modules/3d/Model3D';
+import Welcome from './Welcome';
+import HomeMenu, { CategorieIcon, MarqueChip } from './HomeMenu';
 import DemandePrixModal from './modules/radiateurs/DemandePrixModal';
 import { DEMANDE_VIDE, type DemandePrix } from './modules/radiateurs/demandePrix';
 import {
@@ -221,6 +223,7 @@ export default function App() {
   const [project, setProject] = useState<Project>(initial.project);
   const [cloudId, setCloudId] = useState<string | null>(initial.cloudId);
   const [view, setView] = useState<View>('home');
+  const [intro, setIntro] = useState<'closed' | 'unfolding' | 'open'>('closed');
 
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -637,9 +640,10 @@ export default function App() {
             : undefined
         }
       >
-        <span className="menu-logo">
-          <img src="logos/atlantic.svg" alt="Atlantic" />
+        <span className="menu-logo categorie-icone-sm">
+          <CategorieIcon type={isRubis ? 'ecs' : 'chaudiere'} size={34} />
         </span>
+        <MarqueChip marque="Atlantic" />
         {badge && <span className="choice-badge">{badge}</span>}
         <strong>{f.name}</strong>
         {sub && <span className="choice-sub">{sub}</span>}
@@ -672,13 +676,23 @@ export default function App() {
 
   return (
     <div className="app">
+      {intro !== 'open' && (
+        <Welcome
+          unfolding={intro === 'unfolding'}
+          onEnter={() => {
+            if (intro !== 'closed') return;
+            setIntro('unfolding');
+            window.setTimeout(() => setIntro('open'), 900);
+          }}
+        />
+      )}
       <div className="top-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="logo">CVC</span>
+          <span className="logo">BIRD</span>
           <span className="brand-text">
-            <strong>CVC Cockpit</strong>
-            <span>Chaudières &amp; ECS Atlantic — Varmax 2, Varfree Evo, Rubis Evo</span>
+            <strong>BIRD</strong>
+            <span>Votre configurateur CVC clé en main</span>
           </span>
         </div>
         <div className="project-fields">
@@ -1072,41 +1086,14 @@ export default function App() {
               />
             )
           ) : (
-            <div className="config">
-              {menuGroups.length === 0 && (
-                <div className="card">
-                  <p className="hint">Aucune catégorie dans le catalogue.</p>
-                </div>
-              )}
-              {menuGroups.map(([menuKey, families]) => (
-                <section className="card" key={menuKey}>
-                  <h2>{MENU_LABELS[menuKey] ?? menuKey}</h2>
-                  <p className="hint">
-                    Choisis un équipement. Tu peux compléter le pack avec une production d’ECS Rubis Evo.
-                  </p>
-                  <div className="choice-grid two">{families.map(renderFamilyCard)}</div>
-                </section>
-              ))}
-              <section className="card">
-                <h2>Radiateurs</h2>
-                <p className="hint">
-                  Reggane, T6, verticaux, décoratifs et sèche-serviettes Finimetal, avec la robinetterie assortie.
-                </p>
-                <span className="menu-logo">
-                  <img src="logos/finimetal.svg" alt="Finimetal" />
-                </span>
-                <div className="menu-actions">
-                  <button type="button" className="btn btn-primary" onClick={() => setView('radiateurs')}>
-                    Configurer les radiateurs
-                  </button>
-                  <Bouton3D
-                    modele={{ type: 'radiateur', largeur: 1, hauteur: 0.6, profondeur: 0.1, titre: 'Radiateur Finimetal — vue 3D' }}
-                    label="Vue 3D"
-                    className="btn btn-ghost"
-                  />
-                </div>
-              </section>
-            </div>
+            <HomeMenu
+              families={menuGroups.flatMap(([, families]) => families)}
+              renderCard={renderFamilyCard}
+              onBoiler={openBoiler}
+              onRubis={openRubis}
+              onRadiateurs={() => setView('radiateurs')}
+              nbRadiateurs={answers.radiateurs.length}
+            />
           )}
         </section>
 
