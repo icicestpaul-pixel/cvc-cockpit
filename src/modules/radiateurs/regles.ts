@@ -188,8 +188,43 @@ export const COMPAT: Record<Raccordement, Record<Marque, [Niveau, string]>> = {
 export type Taille = {
   code: string; ref: string; h: number; l: number; type: string; nom: string; page: string;
   p75: number; p55: number; p45: number; n: number; elec: number; ok: boolean;
+  /** Épaisseur en mm lue dans le catalogue, si indiquée (Lamella 65/95/120 mm). */
+  profondeur?: number;
+  /** Nombre de tubes lu dans le catalogue (Chorus Décli’c). */
+  tubes?: number;
 };
-export type Modele = { nom: string; gamme: Gamme; c: Raccordement[]; aVerifier: boolean; tailles: Taille[] };
+export type Modele = { nom: string; gamme: Gamme; c: Raccordement[]; aVerifier: boolean; tailles: Taille[]; tubes?: number };
+
+/** Forme et dimensions du radiateur pour la vue 3D, déduites du modèle et de la taille lus en base. */
+function caracteristiques3D(m: Modele, k: Taille): { forme: 'panneau' | 'lamella' | 'vert' | 'deco' | 'sdb'; largeur: number; hauteur: number; profondeur: number; elements?: number; typePanneau?: string } {
+  const nom = m.nom.toLowerCase();
+  const type = / type (\d+)$/.exec(m.nom)?.[1] ?? '';
+  switch (m.gamme) {
+    case 'lamella': {
+      const ep = k.profondeur || Number(/ép\. (65|95|120) mm/.exec(m.nom)?.[1]) || 100;
+      return { forme: 'lamella', largeur: (k.l || 1000) / 1000, hauteur: (k.h || 600) / 1000, profondeur: ep / 1000 };
+    }
+    case 'vert':
+      return { forme: 'vert', largeur: (k.l || 450) / 1000, hauteur: (k.h || 1800) / 1000, profondeur: 0.065 };
+    case 'deco':
+      return { forme: 'deco', largeur: (k.l || 600) / 1000, hauteur: (k.h || 755) / 1000, profondeur: 0.06, elements: k.tubes ?? m.tubes };
+    case 'sdb':
+      return { forme: 'sdb', largeur: (k.l || 500) / 1000, hauteur: (k.h || 1200) / 1000, profondeur: 0.06 };
+    default: {
+      // Panneaux Reggane / T6 : profondeur selon le type (10 = 61 mm, 11 = 61, 21 = 66, 22 = 100, 33 = 155 mm).
+      const prof: Record<string, number> = { '10': 0.061, '11': 0.061, '21': 0.066, '22': 0.1, '32': 0.15, '33': 0.155 };
+      const habille = nom.includes('habill') || nom.includes('déco') || nom.includes('deco');
+      const profondeur = prof[type] ?? (/^\d?1$/.test(type) ? 0.061 : type === '21' ? 0.066 : 0.1);
+      return { forme: 'panneau', largeur: (k.l || 1000) / 1000, hauteur: (k.h || 600) / 1000, profondeur: habille ? profondeur + 0.012 : profondeur, typePanneau: type };
+    }
+  }
+}
+
+export function modele3DRadiateur(m: Modele, k: Taille): {
+  type: 'radiateur'; largeur: number; hauteur: number; profondeur: number; forme: 'panneau' | 'lamella' | 'vert' | 'deco' | 'sdb'; elements?: number; typePanneau?: string; titre: string;
+} {
+  return { type: 'radiateur', ...caracteristiques3D(m, k), titre: `${m.nom} — ${k.h} x ${k.l} mm` };
+}
 export type CatalogueRadiateurs = {
   modeles: Modele[];
   tailles: Map<string, { k: Taille; m: Modele }>;
@@ -256,9 +291,13 @@ export function construireCatalogue(
       code: r.code, ref: r.reference, h: num('hauteur'), l: num('longueur'), type, page: r.document_page ?? '', p75,
       nom: type ? `H ${num('hauteur')} x L ${num('longueur')} mm` : libelle.slice(m.gamme === 'sdb' ? 2 : 1).join(' — '),
       p55: num('w_55_45_20') || num('w_dt30'), p45: num('w_45_35_20'), n: num('pente_n'), elec: num('w_electrique'), ok: r.status !== 'to_confirm',
+      profondeur: num('epaisseur') || num('profondeur') || undefined,
+      tubes: num('tubes') || undefined,
     };
     m.tailles.push(k);
     tailles.set(k.code, { k, m });
+    const tubes = num('tubes');
+    if (tubes && m.tubes === undefined) m.tubes = tubes;
     ajouter(r, 'Finimetal', [p75 ? `${p75} W en 75/65/20` : '', k.elec ? `${k.elec} W électriques` : '', 'blanc RAL 9016'].filter(Boolean).join(', '));
   }
   for (const m of modeles.values()) m.tailles.sort((x, y) => x.type.localeCompare(y.type) || x.h - y.h || x.l - y.l);

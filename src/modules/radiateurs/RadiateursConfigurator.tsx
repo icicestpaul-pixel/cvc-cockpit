@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import {
   COMPAT, FORMES, GAMMES, MARQUES, NIVEAUX, OFFRE, RACCORDEMENTS, RADIATEUR_DEFAUT, REGIMES, ROBINETTERIE, TUBES,
-  kit, normaliser, puissanceTotale, sortieEurocone, tetesDe, watts,
+  kit, modele3DRadiateur, normaliser, puissanceTotale, sortieEurocone, tetesDe, watts,
   type CatalogueRadiateurs, type ChoixRadiateur, type Forme, type Gamme, type Marque, type Raccordement, type Taille,
 } from './regles';
-import { Bouton3D } from '../3d/Model3D';
+import { Vue3D } from '../3d/Model3D';
 
 type Props = {
   cat: CatalogueRadiateurs;
@@ -89,19 +89,15 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
       <div className="rubis-top">
         <button type="button" className="btn btn-ghost btn-sm" onClick={onHome}>← Accueil</button>
         <span className="hint">Radiateurs Finimetal et robinetterie</span>
-        <Bouton3D
-          modele={{
-            type: 'radiateur',
-            largeur: (m.gamme === 'vert' ? k.l : k.l || 1000) / 1000,
-            hauteur: (m.gamme === 'vert' ? k.h : k.h || 600) / 1000,
-            profondeur: m.gamme === 'sdb' ? 0.06 : 0.1,
-            titre: `${m.nom} — vue 3D`,
-          }}
-          label="Vue 3D"
-        />
       </div>
       <section className="card">
         <h2>{enCours ? 'Modifier le radiateur' : 'Radiateur'}</h2>
+        <div className="rad-visuel">
+          <Vue3D modele={modele3DRadiateur(m, k)} hauteur={280} />
+          <p id="rad-visuel-info" className="hint">
+            {m.nom}, {k.h} x {k.l} mm{k.profondeur ? `, ép. ${Math.round(k.profondeur)} mm` : ''}
+          </p>
+        </div>
         <Pastilles<Gamme> options={GAMMES} value={m.gamme} onPick={(g) => { const mm = cat.modeles.find((x) => x.gamme === g); if (mm && g !== m.gamme) prendre(mm.nom, k.type, g === 'vert' ? 1800 : m.gamme === 'vert' ? 600 : k.h); }} />
         <Champ titre="Modèle">
           <select id="rad-modele" value={m.nom} onChange={(e) => prendre(e.target.value, k.type, k.h)}>
