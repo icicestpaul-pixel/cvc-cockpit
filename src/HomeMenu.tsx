@@ -63,8 +63,6 @@ type Props = {
   nbRadiateurs: number;
 };
 
-const MODELES_RADIATEURS = ['Reggane 3010', 'T6 3010', 'Verticaux · Chorus', 'Décoratifs', 'Sèche-serviettes', 'Lamella'];
-
 export default function HomeMenu({
   families,
   renderCard,
@@ -146,10 +144,9 @@ export default function HomeMenu({
           </div>
         </div>
         <div className="options-liste">
-          {GAMMES.map(([code, label], i) => (
+          {GAMMES.map(([code, label]) => (
             <span className="option-pill" key={code}>
               {label}
-              {MODELES_RADIATEURS[i] && <small>{MODELES_RADIATEURS[i]}</small>}
             </span>
           ))}
         </div>
