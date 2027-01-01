@@ -1,3 +1,5 @@
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import type { BomLine } from '../../core/types';
 import { kit, normaliser, type CatalogueRadiateurs, type ChoixRadiateur } from './regles';
 
@@ -22,7 +24,6 @@ const aConfirmer = (l: BomLine): boolean => l.status === 'to_confirm' || (l.note
 export async function telechargerDemande(
   projet: string, lignes: BomLine[], radiateurs: ChoixRadiateur[], cat: CatalogueRadiateurs | null, dp: DemandePrix,
 ): Promise<void> {
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const groupes = parMarque(lignes).filter(([b]) => !dp.sans.includes(b));
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const navy: [number, number, number] = [7, 25, 54];
