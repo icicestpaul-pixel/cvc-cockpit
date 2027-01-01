@@ -13,6 +13,7 @@ type Props = {
   onChange: (liste: ChoixRadiateur[], codes: string[]) => void;
   onHome: () => void;
   onDemande: () => void;
+  onDevis: () => void;
 };
 const fr = (n: number): string => n.toLocaleString('fr-FR');
 const cles = <T extends object>(o: T): (keyof T)[] => Object.keys(o) as (keyof T)[];
@@ -33,7 +34,7 @@ const Bloc = ({ titre, children }: { titre: string; children: ReactNode }): JSX.
   <div className="question"><div className="question-title">{titre}</div>{children}</div>
 );
 
-export default function RadiateursConfigurator({ cat, liste, onChange, onHome, onDemande }: Props): JSX.Element {
+export default function RadiateursConfigurator({ cat, liste, onChange, onHome, onDemande, onDevis }: Props): JSX.Element {
   const [brouillon, setBrouillon] = useState<ChoixRadiateur>(RADIATEUR_DEFAUT);
   const [table, setTable] = useState(false);
   const r = normaliser(brouillon, cat);
@@ -167,8 +168,11 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
             <button type="button" aria-label="Un radiateur de plus" onClick={() => maj({ qty: r.qty + 1 })}>+</button>
           </div></Bloc>
         </div>
-        <button type="button" id="rad-ajouter" className="btn btn-primary" onClick={valider}>{enCours ? 'Enregistrer la modification' : 'Ajouter au listing'}</button>
-        {enCours && <button type="button" className="btn btn-ghost" onClick={() => setBrouillon({ ...r, id: '', piece: '' })}>Annuler</button>}
+        <div className="menu-actions">
+          <button type="button" id="rad-ajouter" className="btn btn-primary" onClick={valider}>{enCours ? 'Enregistrer la modification' : 'Ajouter au listing'}</button>
+          <button type="button" className="btn btn-primary" onClick={onDevis}>Ajouter au devis</button>
+          {enCours && <button type="button" className="btn btn-ghost" onClick={() => setBrouillon({ ...r, id: '', piece: '' })}>Annuler</button>}
+        </div>
       </section>
 
       {liste.length > 0 && (

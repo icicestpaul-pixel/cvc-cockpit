@@ -1045,6 +1045,7 @@ export default function App() {
               onChange={(next) => setAnswers((prev) => ({ ...prev, chaudiere: next }))}
               onReset={() => setAnswers((prev) => ({ ...prev, chaudiere: DEFAULT_ANSWERS }))}
               onHome={() => setView('home')}
+              onDevis={goPack}
               rubisInPack={answers.rubis !== null}
               onAddRubis={openRubis}
               onRemoveRubis={removeRubis}
@@ -1056,6 +1057,7 @@ export default function App() {
               onChange={(next) => setAnswers((prev) => ({ ...prev, rubis: next }))}
               onReset={() => setAnswers((prev) => ({ ...prev, rubis: DEFAULT_RUBIS }))}
               onHome={() => setView('home')}
+              onDevis={goPack}
               boilerPower={boilerPowerKw(answers.chaudiere)}
             />
           ) : view === 'radiateurs' ? (
@@ -1088,6 +1090,7 @@ export default function App() {
                 }}
                 onHome={() => setView('home')}
                 onDemande={() => setShowDemande(true)}
+                onDevis={goPack}
               />
             )
           ) : view === 'listing' ? (

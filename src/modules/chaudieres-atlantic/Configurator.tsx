@@ -20,6 +20,7 @@ type Props = {
   onChange: (next: BoilerAnswers) => void;
   onReset: () => void;
   onHome: () => void;
+  onDevis: () => void;
   rubisInPack: boolean;
   onAddRubis: () => void;
   onRemoveRubis: () => void;
@@ -41,6 +42,7 @@ export default function Configurator({
   onChange,
   onReset,
   onHome,
+  onDevis,
   rubisInPack,
   onAddRubis,
   onRemoveRubis,
@@ -399,16 +401,21 @@ export default function Configurator({
             Suivant →
           </button>
         ) : (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              onReset();
-              setStep(0);
-            }}
-          >
-            Réinitialiser ce choix
-          </button>
+          <>
+            <button type="button" className="btn btn-primary" onClick={onDevis}>
+              Ajouter au devis
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                onReset();
+                setStep(0);
+              }}
+            >
+              Réinitialiser ce choix
+            </button>
+          </>
         )}
       </div>
     </div>

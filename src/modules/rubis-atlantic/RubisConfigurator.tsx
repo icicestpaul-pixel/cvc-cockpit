@@ -20,6 +20,7 @@ type Props = {
   onChange: (next: RubisAnswers) => void;
   onReset: () => void;
   onHome: () => void;
+  onDevis: () => void;
   boilerPower: number | null;
 };
 
@@ -58,6 +59,7 @@ export default function RubisConfigurator({
   onChange,
   onReset,
   onHome,
+  onDevis,
   boilerPower,
 }: Props) {
   const a = normalizeRubisAnswers(answers, catalog);
@@ -465,16 +467,21 @@ export default function RubisConfigurator({
             Suivant →
           </button>
         ) : (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              onReset();
-              setStep(0);
-            }}
-          >
-            Réinitialiser ce choix
-          </button>
+          <>
+            <button type="button" className="btn btn-primary" onClick={onDevis}>
+              Ajouter au devis
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                onReset();
+                setStep(0);
+              }}
+            >
+              Réinitialiser ce choix
+            </button>
+          </>
         )}
       </div>
     </div>
