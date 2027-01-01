@@ -202,6 +202,8 @@ export default function App() {
   const [authInfo, setAuthInfo] = useState<string | null>(null);
 
   const [copyMsg, setCopyMsg] = useState('');
+  const [navOpen, setNavOpen] = useState(false);
+  const [packPulse, setPackPulse] = useState(false);
 
   useEffect(() => {
     try {
@@ -494,6 +496,13 @@ export default function App() {
     setAnswers((prev) => ({ ...prev, rubis: null }));
   }
 
+  function goPack(): void {
+    setNavOpen(false);
+    document.getElementById('pack-complet')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setPackPulse(true);
+    window.setTimeout(() => setPackPulse(false), 900);
+  }
+
   function copyPack(): void {
     const lines = project.lines.filter((l) => !l.removed);
     if (lines.length === 0) {
@@ -583,6 +592,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <div className="top-shell">
       <header className="topbar">
         <div className="brand">
           <span className="logo">CVC</span>
@@ -679,6 +689,107 @@ export default function App() {
           )}
         </div>
       </header>
+
+      <nav className="main-nav" aria-label="Menu principal">
+        <button
+          type="button"
+          className={`nav-item ${view === 'home' ? 'nav-active' : ''}`}
+          onClick={() => {
+            setNavOpen(false);
+            setView('home');
+          }}
+        >
+          Accueil
+        </button>
+        <div
+          className="nav-dropdown"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) setNavOpen(false);
+          }}
+        >
+          <button
+            type="button"
+            className={`nav-item ${view !== 'home' ? 'nav-active' : ''}`}
+            aria-expanded={navOpen}
+            aria-haspopup="true"
+            onClick={() => setNavOpen((v) => !v)}
+          >
+            Chaudières ▾
+          </button>
+          {navOpen && (
+            <div className="nav-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setNavOpen(false);
+                  openBoiler('varmax');
+                }}
+              >
+                Varmax 2
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setNavOpen(false);
+                  openBoiler('varfree');
+                }}
+              >
+                Varfree Evo
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setNavOpen(false);
+                  openRubis();
+                }}
+              >
+                Rubis Evo
+              </button>
+            </div>
+          )}
+        </div>
+        <button type="button" className="nav-item" onClick={goPack}>
+          Pack
+        </button>
+        <button
+          type="button"
+          className={`nav-item ${showCloud ? 'nav-active' : ''}`}
+          onClick={() => {
+            setNavOpen(false);
+            void openCloud();
+          }}
+        >
+          Mes projets
+        </button>
+        {userEmail ? (
+          <button
+            type="button"
+            className="nav-item nav-user"
+            title="Se déconnecter"
+            onClick={() => {
+              setNavOpen(false);
+              void handleSignOut();
+            }}
+          >
+            {userEmail} · Déconnexion
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`nav-item ${showAuth ? 'nav-active' : ''}`}
+            onClick={() => {
+              setNavOpen(false);
+              openAuth('signin');
+            }}
+          >
+            Connexion
+          </button>
+        )}
+      </nav>
+      </div>
 
       {showAuth && (
         <div className="modal-backdrop" onClick={() => setShowAuth(false)}>
@@ -846,7 +957,7 @@ export default function App() {
           )}
         </section>
 
-        <aside className="bom">
+        <aside id="pack-complet" className={`bom ${packPulse ? 'bom-pulse' : ''}`}>
           <div className="bom-head">
             <div>
               <h2>Pack complet</h2>
