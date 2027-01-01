@@ -10,9 +10,10 @@ import {
   type Gtc,
   type Piquages,
 } from './rules';
-import { VARFREE_POWERS, VARMAX_POWERS, getProduct, varmaxRef } from './catalog';
+import type { Catalog } from './catalogDb';
 
 type Props = {
+  catalog: Catalog;
   answers: BoilerAnswers;
   onChange: (next: BoilerAnswers) => void;
   onReset: () => void;
@@ -28,7 +29,7 @@ const FLUE_HINTS: Record<Flue, string> = {
   C53: 'Ventouse à conduits dissociés (air et fumées séparés).',
 };
 
-export default function Configurator({ answers, onChange, onReset }: Props) {
+export default function Configurator({ catalog, answers, onChange, onReset }: Props) {
   const [step, setStep] = useState(0);
   const a = answers;
 
@@ -36,11 +37,22 @@ export default function Configurator({ answers, onChange, onReset }: Props) {
     onChange(normalizeAnswers({ ...a, ...patch }));
   };
 
-  const powers = a.family === 'varmax' ? VARMAX_POWERS : VARFREE_POWERS;
+  const powers = catalog.powers(a.family);
+
+  const refOf = (productId: string): string => {
+    const ref = catalog.getProduct(productId)?.reference;
+    return ref ? ` (réf. ${ref})` : '';
+  };
 
   const pickFamily = (family: Family): void => {
+    const list = catalog.powers(family);
     const kW = family === 'varmax' ? 180 : 70;
-    update({ family, kW, flue: 'B23', v3vCircuits: 0 });
+    update({
+      family,
+      kW: list.includes(kW) ? kW : (list[0] ?? kW),
+      flue: 'B23',
+      v3vCircuits: 0,
+    });
     setStep(1);
   };
 
@@ -73,7 +85,9 @@ export default function Configurator({ answers, onChange, onReset }: Props) {
               <span className="choice-badge">Sol</span>
               <strong>Varmax 2</strong>
               <span className="choice-sub">Chaudière sol gaz à condensation</span>
-              <span className="choice-meta">120 à 600 kW • 12 modèles • Navistem B4000</span>
+              <span className="choice-meta">
+                {catalog.families.find((f) => f.slug === 'varmax-2')?.description ?? ''}
+              </span>
             </button>
             <button
               type="button"
@@ -83,7 +97,9 @@ export default function Configurator({ answers, onChange, onReset }: Props) {
               <span className="choice-badge">Murale</span>
               <strong>Varfree Evo</strong>
               <span className="choice-sub">Chaudière murale gaz à condensation</span>
-              <span className="choice-meta">35 à 150 kW • 8 modèles • Navistem B3100</span>
+              <span className="choice-meta">
+                {catalog.families.find((f) => f.slug === 'varfree-evo')?.description ?? ''}
+              </span>
             </button>
           </div>
         </section>
@@ -99,10 +115,7 @@ export default function Configurator({ answers, onChange, onReset }: Props) {
           </p>
           <div className="power-grid">
             {powers.map((kW) => {
-              const ref =
-                a.family === 'varmax'
-                  ? varmaxRef(kW, a.piquages, a.gas)
-                  : getProduct(`vf-${kW}`)?.reference;
+              const ref = catalog.boilerReference(a.family, kW, a.piquages, a.gas);
               return (
                 <button
                   key={kW}
@@ -224,7 +237,7 @@ export default function Configurator({ answers, onChange, onReset }: Props) {
 
           <Toggle
             label="Sonde extérieure QAC 34"
-            hint="Régulation sur température extérieure (réf. 059 260)."
+            hint={`Régulation sur température extérieure${refOf('reg-qac34')}.`}
             checked={a.outdoorSensor}
             onChange={(v) => update({ outdoorSensor: v })}
           />
@@ -249,14 +262,14 @@ export default function Configurator({ answers, onChange, onReset }: Props) {
             </div>
             <p className="note">
               {a.family === 'varmax'
-                ? '1 kit AVS 75 par circuit (réf. 059 751).'
-                : '1 kit AGU 2.550 par circuit (réf. 082 734).'}
+                ? `1 kit AVS 75 par circuit${refOf('reg-avs75')}.`
+                : `1 kit AGU 2.550 par circuit${refOf('reg-agu2550')}.`}
             </p>
           </Question>
 
           <Toggle
             label="Production d’eau chaude sanitaire (ECS)"
-            hint="Ajoute une sonde à plongeur QAZ 36 (réf. 059 261)."
+            hint={`Ajoute une sonde à plongeur QAZ 36${refOf('reg-qaz36')}.`}
             checked={a.ecsSensor}
             onChange={(v) => update({ ecsSensor: v })}
           />
@@ -301,7 +314,7 @@ export default function Configurator({ answers, onChange, onReset }: Props) {
 
           <Toggle
             label="Neutralisation des condensats"
-            hint="Neutra N 70, sans pompe de relevage (réf. 059 563)."
+            hint={`Neutra N 70, sans pompe de relevage${refOf('reg-neutra')}.`}
             checked={a.neutralise}
             onChange={(v) => update({ neutralise: v })}
           />
