@@ -22,7 +22,7 @@ import {
   type CloudProject,
 } from './core/supabase';
 import Configurator from './modules/chaudieres-atlantic/Configurator';
-import { getProduct } from './modules/chaudieres-atlantic/catalog';
+import { loadCatalog, type Catalog } from './modules/chaudieres-atlantic/catalogDb';
 import {
   DEFAULT_ANSWERS,
   configLabel,
@@ -65,6 +65,9 @@ export default function App() {
   const [project, setProject] = useState<Project>(initial.project);
   const [cloudId, setCloudId] = useState<string | null>(initial.cloudId);
 
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [cloudMsg, setCloudMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -90,17 +93,24 @@ export default function App() {
   }, [project, answers, cloudId]);
 
   useEffect(() => {
+    loadCatalog()
+      .then(setCatalog)
+      .catch((e) => setCatalogError(errorText(e)));
+  }, []);
+
+  useEffect(() => {
+    if (!catalog) return;
     const a = normalizeAnswers(answers);
     const generated = generateBoilerLines(a);
     setProject((p) => ({
       ...p,
-      lines: mergeGenerated(p.lines, generated, getProduct, {
+      lines: mergeGenerated(p.lines, generated, catalog.getProduct, {
         moduleId: MODULE_ID,
         moduleLabel: 'Chaudières Atlantic',
         configLabel: configLabel(a),
       }),
     }));
-  }, [answers]);
+  }, [answers, catalog]);
 
   useEffect(() => {
     void currentSession().then((s) => setUserEmail(s?.user.email ?? null));
@@ -430,11 +440,23 @@ export default function App() {
 
       <main className="layout">
         <section className="work">
-          <Configurator
-            answers={answers}
-            onChange={setAnswers}
-            onReset={() => setAnswers(DEFAULT_ANSWERS)}
-          />
+          {catalogError ? (
+            <div className="card">
+              <h2>Catalogue indisponible</h2>
+              <p className="cloud-error">Erreur : {catalogError}</p>
+            </div>
+          ) : catalog ? (
+            <Configurator
+              catalog={catalog}
+              answers={answers}
+              onChange={setAnswers}
+              onReset={() => setAnswers(DEFAULT_ANSWERS)}
+            />
+          ) : (
+            <div className="card">
+              <p className="hint">Chargement du catalogue…</p>
+            </div>
+          )}
         </section>
 
         <aside className="bom">
