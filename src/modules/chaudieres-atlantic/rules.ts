@@ -1,5 +1,4 @@
 import type { GeneratedLine } from '../../core/types';
-import { varfreeGroup } from './catalog';
 
 export type Family = 'varmax' | 'varfree';
 export type Piquages = '2/3' | '4';
@@ -38,6 +37,16 @@ export const DEFAULT_ANSWERS: BoilerAnswers = {
   gtc: 'none',
   neutralise: false,
 };
+
+/** Groupe de puissance Varfree Evo (sert à choisir les kits et packs hydrauliques). */
+export type VfGroup = '35-60' | '70-100' | '120' | '150';
+
+export function varfreeGroup(kW: number): VfGroup {
+  if (kW <= 60) return '35-60';
+  if (kW <= 100) return '70-100';
+  if (kW === 120) return '120';
+  return '150';
+}
 
 /** Remet les réponses en cohérence quand un choix rend une option invalide. */
 export function normalizeAnswers(a: BoilerAnswers): BoilerAnswers {
@@ -85,7 +94,8 @@ export function configLabel(a: BoilerAnswers): string {
 
 /**
  * Règles de génération du module chaudières Atlantic.
- * Chaque ligne générée pointe vers un produit du catalogue (référence sourcée).
+ * Chaque ligne générée pointe vers une variante du catalogue (slug = identifiant stable).
+ * La même logique est décrite dans la table Supabase « rules ».
  */
 export function generateBoilerLines(a: BoilerAnswers): GeneratedLine[] {
   const vm = a.family === 'varmax';
