@@ -2393,7 +2393,36 @@ body {
 .van-card-head {
   display: flex;
   align-items: center;
+  gap: 10px;
+}
+
+.van-card-icone {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #f0f7ff;
+  border: 1px solid rgba(10, 108, 255, 0.14);
+}
+
+.van-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+}
+
+.van-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.van-icone {
+  flex: none;
 }
 
 .van-acs {

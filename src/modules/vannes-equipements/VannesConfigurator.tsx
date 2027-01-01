@@ -11,6 +11,7 @@ import {
   type FamilleId,
   type Pn,
 } from './vannesEquipementsData';
+import EquipementIcon from './EquipementIcon';
 import {
   VANNE_VIDE,
   apercuKit,
@@ -147,12 +148,13 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
               type="button"
               role="tab"
               aria-selected={famille === f.id}
-              className={`pill ${famille === f.id ? 'pill-on' : ''}`}
+              className={`pill van-tab ${famille === f.id ? 'pill-on' : ''}`}
               onClick={() => {
                 setFamille(f.id);
                 if (eq && eq.famille !== f.id) setBrouillon({ ...VANNE_VIDE });
               }}
             >
+              <EquipementIcon famille={f.id} size={18} />
               {f.label}
             </button>
           ))}
@@ -174,8 +176,13 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
               }}
             >
               <span className="van-card-head">
-                <span className="marque-chip">{e.marque}</span>
-                {e.acs && <AcsBadge />}
+                <span className="van-card-icone">
+                  <EquipementIcon famille={e.famille} size={38} />
+                </span>
+                <span className="van-card-tags">
+                  <span className="marque-chip">{e.marque}</span>
+                  {e.acs && <AcsBadge />}
+                </span>
               </span>
               <strong>{e.nom}</strong>
               <span className="choice-sub">{MONTAGE_LABELS[e.montage]}</span>
