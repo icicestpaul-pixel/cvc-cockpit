@@ -22,7 +22,7 @@ export default function Welcome({ unfolding, onEnter }: Props) {
             onClick={() => {
               if (revealed || unfolding) return;
               setRevealed(true);
-              window.setTimeout(onEnter, 2400);
+              window.setTimeout(onEnter, 3800);
             }}
             disabled={revealed || unfolding}
           >

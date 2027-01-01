@@ -1395,13 +1395,13 @@ input {
 .intro-revealed .intro-title {
   opacity: 1;
   transform: none;
-  transition-delay: 0.15s;
+  transition-delay: 0.1s;
 }
 
 .intro-revealed .intro-sub {
   opacity: 1;
   transform: none;
-  transition-delay: 0.55s;
+  transition-delay: 0.4s;
 }
 
 .categorie-card {
