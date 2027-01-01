@@ -276,7 +276,8 @@ export default function App() {
   const menuGroups = useMemo(() => {
     const groups = new Map<string, CatalogFamily[]>();
     for (const f of catalog?.families ?? []) {
-      if (!f.menu) continue;
+      // Afficher uniquement les rubriques qui ont déjà un écran.
+      if (!f.menu || !(f.menu in MENU_LABELS)) continue;
       const list = groups.get(f.menu);
       if (list) list.push(f);
       else groups.set(f.menu, [f]);

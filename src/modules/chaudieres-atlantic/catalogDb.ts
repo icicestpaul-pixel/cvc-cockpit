@@ -48,13 +48,25 @@ type VariantRow = {
 };
 
 type ProductRow = {
+  id: string;
   name: string;
   kind: string;
   category: string;
   unit: string;
   characteristics: Record<string, unknown> | string | null;
   family_id: string | null;
+  manufacturers: { name: string; slug: string } | null;
   product_variants: VariantRow[] | null;
+};
+
+export type FamilyVariant = VariantRow & {
+  product: {
+    name: string;
+    kind: string;
+    category: string;
+    unit: string;
+    characteristics: Record<string, unknown> | string | null;
+  };
 };
 
 type FamilyRow = {
@@ -218,30 +230,100 @@ export function offlineCatalog(): Catalog {
   );
 }
 
-/** Lit le catalogue (produits, variantes, familles, documents, tarif) dans Supabase. */
+/** Supabase limite chaque lecture à 1 000 lignes : on lit par pages triées. */
+const PAGE_SIZE = 1000;
+
+/** Lit les familles d'un fabricant, par pages de 1 000 lignes. */
+async function loadFamilies(manufacturerSlug: string): Promise<FamilyRow[]> {
+  if (!cloud) return [];
+  const rows: FamilyRow[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await cloud
+      .from('product_families')
+      .select('id, slug, name, description, menu, menu_order, manufacturers!inner(slug)')
+      .eq('manufacturers.slug', manufacturerSlug)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []) as unknown as FamilyRow[];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+/** Lit les produits d'un fabricant avec leurs variantes, par pages de 1 000 lignes. */
+async function loadManufacturerProducts(manufacturerSlug: string): Promise<ProductRow[]> {
+  if (!cloud) return [];
+  const rows: ProductRow[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await cloud
+      .from('products')
+      .select(
+        'id, name, kind, category, unit, characteristics, family_id, manufacturers!inner(name, slug), product_variants(code, slug, reference, label, attributes, status, notes, document_id, document_page)',
+      )
+      .eq('active', true)
+      .eq('manufacturers.slug', manufacturerSlug)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []) as unknown as ProductRow[];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+/** Lit les variantes d'une seule famille, à la demande, par pages de 1 000 lignes triées par code. */
+export async function loadFamily(familySlug: string): Promise<FamilyVariant[]> {
+  if (!cloud || !cloudEnabled) return [];
+  const { data: family, error: familyError } = await cloud
+    .from('product_families')
+    .select('id, manufacturers!inner(slug)')
+    .eq('slug', familySlug)
+    .eq('manufacturers.slug', 'finimetal')
+    .maybeSingle();
+  if (familyError) throw familyError;
+  if (!family) return [];
+  const familyId = (family as { id: string }).id;
+  const rows: FamilyVariant[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await cloud
+      .from('product_variants')
+      .select(
+        'code, slug, reference, label, attributes, status, notes, document_id, document_page, products!inner(name, kind, category, unit, characteristics, family_id)',
+      )
+      .eq('products.family_id', familyId)
+      .order('code', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    const raw = (data ?? []) as unknown as (VariantRow & {
+      products: {
+        name: string;
+        kind: string;
+        category: string;
+        unit: string;
+        characteristics: Record<string, unknown> | string | null;
+      };
+    })[];
+    for (const r of raw) rows.push({ ...r, product: r.products });
+    if (raw.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+/** Lit le catalogue Atlantic (produits, variantes, familles, documents, tarif) dans Supabase. */
 export async function loadCatalog(): Promise<Catalog> {
   if (!cloud || !cloudEnabled) return offlineCatalog();
 
   try {
-    const [productsRes, familiesRes, documentsRes] = await Promise.all([
-      cloud
-        .from('products')
-        .select(
-          'name, kind, category, unit, characteristics, family_id, product_variants(code, slug, reference, label, attributes, status, notes, document_id, document_page)',
-        )
-        .eq('active', true),
-      cloud
-        .from('product_families')
-        .select('id, slug, name, description, menu, menu_order'),
+    const [productRows, familyRows, documentsRes] = await Promise.all([
+      loadManufacturerProducts('atlantic'),
+      loadFamilies('atlantic'),
       cloud.from('documents').select('id, title, reference'),
     ]);
-    if (productsRes.error) throw productsRes.error;
-    if (familiesRes.error) throw familiesRes.error;
     if (documentsRes.error) throw documentsRes.error;
-
-    const productRows = (productsRes.data ?? []) as unknown as ProductRow[];
-    const familyRows = (familiesRes.data ?? []) as FamilyRow[];
-    const documentRows = (documentsRes.data ?? []) as DocumentRow[];
+    const documentRows = (documentsRes.data ?? []) as unknown as DocumentRow[];
 
     const docsById = new Map(documentRows.map((d) => [d.id, d]));
 
@@ -291,7 +373,7 @@ export async function loadCatalog(): Promise<Catalog> {
         const designation = v.label ?? row.name;
         products.push({
           id,
-          manufacturer: 'Atlantic',
+          manufacturer: row.manufacturers?.name ?? 'Atlantic',
           designation,
           reference: v.reference,
           kind,

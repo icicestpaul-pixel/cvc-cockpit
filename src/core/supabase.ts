@@ -116,6 +116,7 @@ type VariantRow = {
         category: string;
         unit: string | null;
         characteristics: { texte?: string } | null;
+        manufacturers: { name: string; slug: string } | null;
       }
     | null;
   documents: { title: string } | null;
@@ -130,15 +131,27 @@ function digits(s: string): string {
   return s.replace(/\D/g, '');
 }
 
-/** Charge les variantes (products + documents) et les prix du dernier tarif. */
+/** Supabase limite chaque lecture à 1 000 lignes : on lit par pages. */
+const PAGE_SIZE = 1000;
+
+/** Charge les variantes Atlantic (products + documents) et les prix du dernier tarif. */
 export async function loadCatalog(): Promise<CatalogData> {
   const client = requireClient();
-  const { data: variantData, error: variantError } = await client
-    .from('product_variants')
-    .select(
-      'code, reference, label, status, document_page, products(name, category, unit, characteristics), documents(title)',
-    );
-  if (variantError) throw variantError;
+  const variantData: VariantRow[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error: variantError } = await client
+      .from('product_variants')
+      .select(
+        'code, reference, label, status, document_page, products!inner(name, category, unit, characteristics, manufacturers!inner(name, slug)), documents(title)',
+      )
+      .eq('products.manufacturers.slug', 'atlantic')
+      .order('code', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (variantError) throw variantError;
+    const rows = (data ?? []) as unknown as VariantRow[];
+    variantData.push(...rows);
+    if (rows.length < PAGE_SIZE) break;
+  }
 
   const { data: tariffDocs, error: docError } = await client
     .from('documents')
@@ -177,7 +190,7 @@ export async function loadCatalog(): Promise<CatalogData> {
     };
     products.push({
       id: row.code,
-      manufacturer: 'Atlantic',
+      manufacturer: row.products.manufacturers?.name ?? 'Atlantic',
       designation: row.label ?? row.products.name,
       reference: row.reference,
       kind,
