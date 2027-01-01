@@ -25,8 +25,23 @@ import {
 } from './core/supabase';
 import Configurator from './modules/chaudieres-atlantic/Configurator';
 import RubisConfigurator from './modules/rubis-atlantic/RubisConfigurator';
+import RadiateursConfigurator from './modules/radiateurs/RadiateursConfigurator';
+import DemandePrixModal from './modules/radiateurs/DemandePrixModal';
+import { DEMANDE_VIDE, type DemandePrix } from './modules/radiateurs/demandePrix';
+import {
+  FAMILLES_RADIATEURS,
+  FAMILLES_ROBINETTERIE,
+  MARQUES,
+  alertesRadiateurs,
+  construireCatalogue,
+  genererRadiateurs,
+  groupeRadiateur,
+  type CatalogueRadiateurs,
+  type ChoixRadiateur,
+} from './modules/radiateurs/regles';
 import {
   loadCatalog,
+  loadFamily,
   type Catalog,
   type CatalogFamily,
 } from './modules/chaudieres-atlantic/catalogDb';
@@ -51,6 +66,17 @@ import {
 const STORAGE_KEY = 'cvc-cockpit-project-v1';
 const BOILER_MODULE_ID = 'chaudieres-atlantic';
 const RUBIS_MODULE_ID = 'rubis-atlantic';
+const RADIATEURS_MODULE_ID = 'radiateurs-finimetal';
+
+/** Radiateurs et robinetterie : lus dans Supabase seulement quand on en a besoin. */
+async function chargerRadiateurs(): Promise<CatalogueRadiateurs> {
+  const noms = Object.fromEntries(Object.values(MARQUES).map((n) => [n.toLowerCase(), n]));
+  const [radiateurs, robinetterie] = await Promise.all([
+    Promise.all(FAMILLES_RADIATEURS.map(async (f) => [f, await loadFamily(f)] as [string, Awaited<ReturnType<typeof loadFamily>>])),
+    Promise.all(FAMILLES_ROBINETTERIE.map(async ([f, m]) => [noms[m], await loadFamily(f, m)] as [string, Awaited<ReturnType<typeof loadFamily>>])),
+  ]);
+  return construireCatalogue(radiateurs, robinetterie);
+}
 
 /** Affichage des prix, totaux, remise et mention d'éco-participation. */
 const AFFICHER_PRIX = false;
@@ -78,17 +104,21 @@ function formatEuro(n: number): string {
 type ProjectAnswers = {
   chaudiere: BoilerAnswers | null;
   rubis: RubisAnswers | null;
+  radiateurs: ChoixRadiateur[];
+  demande: DemandePrix;
 };
+
+const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateurs: [], demande: DEMANDE_VIDE };
 
 type Persisted = { project: Project; answers: ProjectAnswers; cloudId: string | null };
 
-type View = 'home' | 'boiler' | 'rubis';
+type View = 'home' | 'boiler' | 'rubis' | 'radiateurs';
 
 /** Convertit les anciennes réponses (chaudière seule) vers la structure { chaudiere, rubis }. */
 function parseAnswers(raw: unknown): ProjectAnswers {
-  if (!raw || typeof raw !== 'object') return { chaudiere: null, rubis: null };
+  if (!raw || typeof raw !== 'object') return REPONSES_VIDES;
   const obj = raw as Record<string, unknown>;
-  if ('chaudiere' in obj || 'rubis' in obj) {
+  if ('chaudiere' in obj || 'rubis' in obj || 'radiateurs' in obj) {
     const ch = obj.chaudiere;
     const rb = obj.rubis;
     return {
@@ -97,15 +127,17 @@ function parseAnswers(raw: unknown): ProjectAnswers {
           ? normalizeAnswers({ ...DEFAULT_ANSWERS, ...(ch as Partial<BoilerAnswers>) })
           : null,
       rubis: rb && typeof rb === 'object' ? (rb as RubisAnswers) : null,
+      radiateurs: Array.isArray(obj.radiateurs) ? (obj.radiateurs as ChoixRadiateur[]) : [],
+      demande: { ...DEMANDE_VIDE, ...(obj.demande as Partial<DemandePrix> | undefined) },
     };
   }
   if ('family' in obj) {
     return {
+      ...REPONSES_VIDES,
       chaudiere: normalizeAnswers({ ...DEFAULT_ANSWERS, ...(obj as Partial<BoilerAnswers>) }),
-      rubis: null,
     };
   }
-  return { chaudiere: null, rubis: null };
+  return REPONSES_VIDES;
 }
 
 function load(): Persisted {
@@ -124,7 +156,7 @@ function load(): Persisted {
   } catch {
     /* stockage illisible : on repart d'un projet vide */
   }
-  return { project: emptyProject(), answers: { chaudiere: null, rubis: null }, cloudId: null };
+  return { project: emptyProject(), answers: REPONSES_VIDES, cloudId: null };
 }
 
 function errorText(e: unknown): string {
@@ -139,6 +171,9 @@ type PackGroupKey =
   | 'condensats'
   | 'ecs'
   | 'ballon'
+  | 'radiateur'
+  | 'robinetterie'
+  | 'raccord'
   | 'libre';
 
 const PACK_GROUPS: { key: PackGroupKey; label: string }[] = [
@@ -149,11 +184,15 @@ const PACK_GROUPS: { key: PackGroupKey; label: string }[] = [
   { key: 'condensats', label: 'Condensats' },
   { key: 'ecs', label: 'Production ECS' },
   { key: 'ballon', label: 'Ballon ECS' },
+  { key: 'radiateur', label: 'Radiateurs' },
+  { key: 'robinetterie', label: 'Robinetterie de radiateur' },
+  { key: 'raccord', label: 'Raccords et bouchons' },
   { key: 'libre', label: 'Lignes libres' },
 ];
 
 function packGroupOf(line: BomLine, catalog: Catalog | null): PackGroupKey {
   if (line.manual || 'manual' in line.origin) return 'libre';
+  if (line.origin.moduleId === RADIATEURS_MODULE_ID) return groupeRadiateur(line.productId);
   const cat = line.productId ? catalog?.getProduct(line.productId)?.category : undefined;
   switch (cat) {
     case 'chaudiere':
@@ -184,6 +223,10 @@ export default function App() {
 
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+
+  const [radCat, setRadCat] = useState<CatalogueRadiateurs | null>(null);
+  const [radErreur, setRadErreur] = useState<string | null>(null);
+  const [showDemande, setShowDemande] = useState(false);
 
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [cloudMsg, setCloudMsg] = useState('');
@@ -249,6 +292,28 @@ export default function App() {
     }));
   }, [answers.rubis, catalog]);
 
+  // Module radiateurs : catalogue lu à la demande, puis ne modifie que ses propres lignes.
+  const radUtile = view === 'radiateurs' || answers.radiateurs.length > 0;
+  useEffect(() => {
+    if (!radUtile || radCat || radErreur) return;
+    chargerRadiateurs()
+      .then(setRadCat)
+      .catch((e) => setRadErreur(errorText(e)));
+  }, [radUtile, radCat, radErreur]);
+
+  useEffect(() => {
+    if (!radCat || radCat.modeles.length === 0) return;
+    const generated = genererRadiateurs(answers.radiateurs, radCat);
+    setProject((p) => ({
+      ...p,
+      lines: mergeGenerated(p.lines, generated, (id) => radCat.produits.get(id), {
+        moduleId: RADIATEURS_MODULE_ID,
+        moduleLabel: 'Radiateurs Finimetal',
+        configLabel: `${answers.radiateurs.length} choix`,
+      }),
+    }));
+  }, [answers.radiateurs, radCat]);
+
   useEffect(() => {
     void currentSession().then((s) => setUserEmail(s?.user.email ?? null));
     const unsubscribe = onAuthChange((s) => {
@@ -270,8 +335,9 @@ export default function App() {
     if (answers.rubis) {
       out.push(...generateRubisWarnings(normalizeRubisAnswers(answers.rubis, catalog)));
     }
+    if (radCat) out.push(...alertesRadiateurs(answers.radiateurs, radCat));
     return out;
-  }, [answers, catalog]);
+  }, [answers, catalog, radCat]);
 
   const menuGroups = useMemo(() => {
     const groups = new Map<string, CatalogFamily[]>();
@@ -398,6 +464,8 @@ export default function App() {
         answers: {
           chaudiere: answers.chaudiere,
           rubis: answers.rubis,
+          radiateurs: answers.radiateurs,
+          demande: answers.demande,
         },
         lines: project.lines,
         status: project.status,
@@ -710,7 +778,7 @@ export default function App() {
         >
           <button
             type="button"
-            className={`nav-item ${view !== 'home' ? 'nav-active' : ''}`}
+            className={`nav-item ${view === 'boiler' || view === 'rubis' ? 'nav-active' : ''}`}
             aria-expanded={navOpen}
             aria-haspopup="true"
             onClick={() => setNavOpen((v) => !v)}
@@ -752,8 +820,18 @@ export default function App() {
             </div>
           )}
         </div>
+        <button
+          type="button"
+          className={`nav-item ${view === 'radiateurs' ? 'nav-active' : ''}`}
+          onClick={() => {
+            setNavOpen(false);
+            setView('radiateurs');
+          }}
+        >
+          Radiateurs
+        </button>
         <button type="button" className="nav-item" onClick={goPack}>
-          Pack
+          Listing
         </button>
         <button
           type="button"
@@ -907,6 +985,18 @@ export default function App() {
         </div>
       )}
 
+      {showDemande && (
+        <DemandePrixModal
+          projet={project.name}
+          lignes={project.lines}
+          radiateurs={answers.radiateurs}
+          cat={radCat}
+          demande={answers.demande}
+          onChange={(demande) => setAnswers((prev) => ({ ...prev, demande }))}
+          onClose={() => setShowDemande(false)}
+        />
+      )}
+
       <main className="layout">
         <section className="work">
           {catalogError ? (
@@ -938,6 +1028,38 @@ export default function App() {
               onHome={() => setView('home')}
               boilerPower={boilerPowerKw(answers.chaudiere)}
             />
+          ) : view === 'radiateurs' ? (
+            radErreur ? (
+              <div className="card">
+                <h2>Radiateurs indisponibles</h2>
+                <p className="cloud-error">Erreur : {radErreur}</p>
+                <button type="button" className="btn btn-primary" onClick={() => setRadErreur(null)}>
+                  Réessayer
+                </button>
+              </div>
+            ) : !radCat ? (
+              <div className="card">
+                <p className="hint">Chargement des radiateurs…</p>
+              </div>
+            ) : (
+              <RadiateursConfigurator
+                cat={radCat}
+                liste={answers.radiateurs}
+                onChange={(radiateurs, codes) => {
+                  setProject((p) => ({
+                    ...p,
+                    lines: p.lines.map((l) =>
+                      l.productId && codes.includes(l.productId) && !l.manual
+                        ? { ...l, touched: false, removed: false }
+                        : l,
+                    ),
+                  }));
+                  setAnswers((prev) => ({ ...prev, radiateurs }));
+                }}
+                onHome={() => setView('home')}
+                onDemande={() => setShowDemande(true)}
+              />
+            )
           ) : (
             <div className="config">
               {menuGroups.length === 0 && (
@@ -954,6 +1076,15 @@ export default function App() {
                   <div className="choice-grid two">{families.map(renderFamilyCard)}</div>
                 </section>
               ))}
+              <section className="card">
+                <h2>Radiateurs</h2>
+                <p className="hint">
+                  Reggane, T6, verticaux, décoratifs et sèche-serviettes Finimetal, avec la robinetterie assortie.
+                </p>
+                <button type="button" className="btn btn-primary" onClick={() => setView('radiateurs')}>
+                  Configurer les radiateurs
+                </button>
+              </section>
             </div>
           )}
         </section>
@@ -961,14 +1092,23 @@ export default function App() {
         <aside id="pack-complet" className={`bom ${packPulse ? 'bom-pulse' : ''}`}>
           <div className="bom-head">
             <div>
-              <h2>Pack complet</h2>
+              <h2>Listing complet</h2>
               <span className="bom-count">
                 {activeCount} ligne(s) • {totalUnits} unité(s)
               </span>
             </div>
             <div className="bom-head-actions">
               <button type="button" className="btn btn-ghost btn-sm" onClick={copyPack}>
-                Copier le pack
+                Copier
+              </button>
+              <button
+                type="button"
+                id="demande"
+                className="btn btn-primary btn-sm"
+                disabled={activeCount === 0}
+                onClick={() => setShowDemande(true)}
+              >
+                Demande de prix
               </button>
               <button
                 type="button"
@@ -977,6 +1117,8 @@ export default function App() {
                   if (project.lines.length === 0) return;
                   if (window.confirm('Vider le pack ? Toutes les lignes seront effacées.')) {
                     setProject((p) => ({ ...p, lines: [] }));
+                    setAnswers((prev) => ({ ...prev, chaudiere: null, rubis: null, radiateurs: [] }));
+                    setView('home');
                   }
                 }}
               >

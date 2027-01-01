@@ -1225,3 +1225,16 @@ input {
     max-height: 60vh;
   }
 }
+
+/* Radiateurs et demande de prix */
+.rad-champ { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; font-weight: 600; }
+.rad-champ input, .rad-champ select, .rad-champ textarea { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-weight: 400; color: var(--ink); }
+.rad-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0 14px; align-items: end; }
+.rad-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.rad-niveau { display: inline-block; justify-self: start; padding: 1px 7px; border-radius: 5px; font-size: 12.5px; font-weight: 600; background: #cdeed9; color: #12532d; }
+.rad-niveau.dim { background: #d6e5ff; color: #173f92; }
+.rad-niveau.conf { background: var(--warn-bg); color: var(--warn-ink); }
+.rad-compat { display: grid; grid-template-columns: 84px 190px minmax(0, 1fr); gap: 10px; margin: 0; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; align-items: start; }
+.rad-marque { display: inline-flex; align-items: center; gap: 6px; margin: 4px 16px 4px 0; }
+#rad-ajouter, #dp-pdf { margin-top: 14px; }
+@media (max-width: 640px) { .rad-compat { grid-template-columns: 84px minmax(0, 1fr); } .rad-compat span:last-child { grid-column: 1 / -1; } }

@@ -275,13 +275,13 @@ async function loadManufacturerProducts(manufacturerSlug: string): Promise<Produ
 }
 
 /** Lit les variantes d'une seule famille, à la demande, par pages de 1 000 lignes triées par code. */
-export async function loadFamily(familySlug: string): Promise<FamilyVariant[]> {
+export async function loadFamily(familySlug: string, manufacturerSlug = 'finimetal'): Promise<FamilyVariant[]> {
   if (!cloud || !cloudEnabled) return [];
   const { data: family, error: familyError } = await cloud
     .from('product_families')
     .select('id, manufacturers!inner(slug)')
     .eq('slug', familySlug)
-    .eq('manufacturers.slug', 'finimetal')
+    .eq('manufacturers.slug', manufacturerSlug)
     .maybeSingle();
   if (familyError) throw familyError;
   if (!family) return [];
