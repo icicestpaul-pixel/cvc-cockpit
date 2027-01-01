@@ -26,6 +26,7 @@ import {
 import Configurator from './modules/chaudieres-atlantic/Configurator';
 import RubisConfigurator from './modules/rubis-atlantic/RubisConfigurator';
 import RadiateursConfigurator from './modules/radiateurs/RadiateursConfigurator';
+import { Bouton3D } from './modules/3d/Model3D';
 import DemandePrixModal from './modules/radiateurs/DemandePrixModal';
 import { DEMANDE_VIDE, type DemandePrix } from './modules/radiateurs/demandePrix';
 import {
@@ -643,6 +644,13 @@ export default function App() {
         <strong>{f.name}</strong>
         {sub && <span className="choice-sub">{sub}</span>}
         {f.description && <span className="choice-meta">{f.description}</span>}
+        {boilerFamily && (
+          <Bouton3D
+            modele={{ type: boilerFamily === 'varmax' ? 'varmax' : 'varfree', titre: `${f.name} — vue 3D` }}
+            label="Vue 3D"
+            className="btn btn-ghost btn-sm menu-3d"
+          />
+        )}
         {active && (
           <>
             <span className="pack-tag">Dans le pack</span>
@@ -1087,9 +1095,16 @@ export default function App() {
                 <span className="menu-logo">
                   <img src="logos/finimetal.svg" alt="Finimetal" />
                 </span>
-                <button type="button" className="btn btn-primary" onClick={() => setView('radiateurs')}>
-                  Configurer les radiateurs
-                </button>
+                <div className="menu-actions">
+                  <button type="button" className="btn btn-primary" onClick={() => setView('radiateurs')}>
+                    Configurer les radiateurs
+                  </button>
+                  <Bouton3D
+                    modele={{ type: 'radiateur', largeur: 1, hauteur: 0.6, profondeur: 0.1, titre: 'Radiateur Finimetal — vue 3D' }}
+                    label="Vue 3D"
+                    className="btn btn-ghost"
+                  />
+                </div>
               </section>
             </div>
           )}

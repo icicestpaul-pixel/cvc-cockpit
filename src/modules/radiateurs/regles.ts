@@ -37,8 +37,8 @@ export const FORMES: Record<Forme, string> = {
   i: 'Équerre inversé',
 };
 export const REGIMES: [Regime, string][] = [['75', '75/65'], ['55', '55/45'], ['45', '45/35']];
-export const GAMMES: [Gamme, string][] = [['reggane', 'Reggane 3010'], ['t6', 'T6 3010'], ['vert', 'Verticaux'], ['deco', 'Chorus Décli’c'], ['sdb', 'Sèche-serviettes']];
-export type Gamme = 'reggane' | 't6' | 'vert' | 'deco' | 'sdb';
+export const GAMMES: [Gamme, string][] = [['reggane', 'Reggane 3010'], ['t6', 'T6 3010'], ['vert', 'Verticaux'], ['deco', 'Chorus Décli’c'], ['sdb', 'Sèche-serviettes'], ['lamella', 'Lamella']];
+export type Gamme = 'reggane' | 't6' | 'vert' | 'deco' | 'sdb' | 'lamella';
 export const TUBES: [string, string][] = [['', 'À prévoir à part'], ['fini-racmc16', 'Multicouche 16 x 2'], ['fini-racmc20', 'Multicouche 20 x 2'], ['fini-racper12', 'PER 10/12'], ['fini-racper16', 'PER 13/16'], ['fini-racper20', 'PER 16/20'], ['fini-s11102', 'Cuivre 10/12'], ['fini-s11103', 'Cuivre 12/14'], ['fini-s11105', 'Cuivre 14/16'], ['fini-s11106', 'Cuivre 16/18']];
 
 /** kit : tête comprise. kit+ : tête et retour compris. lot : pièces par conditionnement. */
@@ -219,6 +219,23 @@ function raccordementsDe(famille: string, nom: string, rac: string): [Raccordeme
   return [['L'], n === 'Tahiti Surf Chromé'];
 }
 
+/** Lamella : radiateur plissé, 3 épaisseurs, 7 hauteurs, 6 à 70 éléments. Puissance par élément en 75/65/20. */
+const LAMELLA_MODELES: { modele: string; ep: number; h: number; w: number; n: number }[] = [
+  { modele: '1202,5', ep: 120, h: 250, w: 25.3, n: 1.297 },
+  { modele: '1204', ep: 120, h: 400, w: 36.8, n: 1.301 },
+  { modele: '955', ep: 95, h: 500, w: 36.9, n: 1.327 },
+  { modele: '656', ep: 65, h: 600, w: 33.0, n: 1.309 },
+  { modele: '956', ep: 95, h: 600, w: 43.2, n: 1.331 },
+  { modele: '1206', ep: 120, h: 600, w: 51.2, n: 1.307 },
+  { modele: '657', ep: 65, h: 700, w: 37.7, n: 1.332 },
+  { modele: '957', ep: 95, h: 700, w: 49.4, n: 1.33 },
+  { modele: '658', ep: 65, h: 800, w: 42.8, n: 1.355 },
+  { modele: '958', ep: 95, h: 800, w: 55.6, n: 1.33 },
+  { modele: '1208', ep: 120, h: 800, w: 65.2, n: 1.313 },
+  { modele: '9510', ep: 95, h: 1000, w: 67.7, n: 1.33 },
+  { modele: '1210', ep: 120, h: 1000, w: 79.1, n: 1.319 },
+];
+
 export function construireCatalogue(
   radiateurs: [string, LigneFamille[]][],
   robinetterie: [string, LigneFamille[]][],
@@ -259,6 +276,27 @@ export function construireCatalogue(
     m.tailles.push(k);
     tailles.set(k.code, { k, m });
     ajouter(r, 'Finimetal', [p75 ? `${p75} W en 75/65/20` : '', k.elec ? `${k.elec} W électriques` : '', 'blanc RAL 9016'].filter(Boolean).join(', '));
+  }
+  for (const lm of LAMELLA_MODELES) {
+    const idModele = lm.modele.replace(',', 'p');
+    const m: Modele = { nom: `Lamella ${lm.modele}`, gamme: 'lamella', c: ['L'], aVerifier: false, tailles: [] };
+    for (let nb = 6; nb <= 70; nb++) {
+      const longueur = 30 * nb + 4;
+      const code = `fini-lam-${idModele}-${nb}`;
+      const k: Taille = {
+        code, ref: `${lm.modele} ${nb}`, h: lm.h, l: longueur, type: '', nom: `${nb} éléments (L ${longueur} mm)`,
+        page: '347-348', p75: Math.round(lm.w * nb), p55: 0, p45: 0, n: lm.n, elec: 0, ok: true,
+      };
+      m.tailles.push(k);
+      tailles.set(code, { k, m });
+      produits.set(code, {
+        id: code, manufacturer: 'Finimetal', reference: k.ref, kind: 'equipement', unit: 'U',
+        designation: `Radiateur plissé Lamella ${lm.modele} — ép. ${lm.ep} mm, H ${lm.h} mm, ${nb} éléments`,
+        characteristics: `${lm.w} W par élément en 75/65/20, 4 orifices 15/21, blanc RAL 9016`,
+        status: 'confirmed', source: { doc: 'Catalogue Finimetal — Lamella', ref: 'p. 340, 347-348' }, priceHt: null,
+      });
+    }
+    modeles.set(m.nom, m);
   }
   for (const m of modeles.values()) m.tailles.sort((x, y) => x.type.localeCompare(y.type) || x.h - y.h || x.l - y.l);
   for (const [fabricant, lignes] of robinetterie) for (const r of lignes) if (r.code && ROBINETTERIE[r.code]) ajouter(r, fabricant, '');

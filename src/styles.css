@@ -845,6 +845,26 @@ input {
   color: var(--navy);
 }
 
+.modal-3d {
+  max-width: 760px;
+}
+
+.model3d-canvas {
+  width: 100%;
+  height: 420px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #eef2f7;
+  border: 1px solid var(--line);
+  position: relative;
+}
+
+.model3d-canvas canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
 .cloud-error {
   margin: 0;
   color: #b91c1c;
@@ -1055,6 +1075,17 @@ input {
   max-height: 46px;
   object-fit: contain;
   display: block;
+}
+
+.menu-card .menu-3d {
+  margin-top: 6px;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
 
 .menu-card .pack-tag {

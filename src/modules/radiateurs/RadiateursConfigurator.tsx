@@ -4,6 +4,7 @@ import {
   kit, normaliser, puissanceTotale, sortieEurocone, tetesDe, watts,
   type CatalogueRadiateurs, type ChoixRadiateur, type Forme, type Gamme, type Marque, type Raccordement, type Taille,
 } from './regles';
+import { Bouton3D } from '../3d/Model3D';
 
 type Props = {
   cat: CatalogueRadiateurs;
@@ -40,7 +41,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
   if (!t) return <div className="card"><p className="hint">Radiateurs Finimetal absents de la base.</p></div>;
   const { k, m } = t;
   const enCours = r.id !== '' && liste.some((e) => e.id === r.id);
-  const plat = m.gamme === 'sdb' || m.gamme === 'deco';
+  const plat = m.gamme === 'sdb' || m.gamme === 'deco' || m.gamme === 'lamella';
   const maj = (x: Partial<ChoixRadiateur>): void => setBrouillon((d) => normaliser({ ...d, ...x }, cat));
   const nomDe = (code: string): string => { const p = cat.produits.get(code); return p ? `${p.designation} (${p.reference})` : code; };
 
@@ -87,6 +88,16 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
       <div className="rubis-top">
         <button type="button" className="btn btn-ghost btn-sm" onClick={onHome}>← Accueil</button>
         <span className="hint">Radiateurs Finimetal et robinetterie</span>
+        <Bouton3D
+          modele={{
+            type: 'radiateur',
+            largeur: (m.gamme === 'vert' ? k.l : k.l || 1000) / 1000,
+            hauteur: (m.gamme === 'vert' ? k.h : k.h || 600) / 1000,
+            profondeur: m.gamme === 'sdb' ? 0.06 : 0.1,
+            titre: `${m.nom} — vue 3D`,
+          }}
+          label="Vue 3D"
+        />
       </div>
       <section className="card">
         <h2>{enCours ? 'Modifier le radiateur' : 'Radiateur'}</h2>

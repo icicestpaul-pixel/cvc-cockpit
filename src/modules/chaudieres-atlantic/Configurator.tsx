@@ -12,6 +12,7 @@ import {
   type Piquages,
 } from './rules';
 import type { Catalog } from './catalogDb';
+import { Bouton3D } from '../3d/Model3D';
 
 type Props = {
   catalog: Catalog;
@@ -81,6 +82,13 @@ export default function Configurator({
         <span className="hint">
           {a.family === 'varmax' ? 'Varmax 2 — chaudière sol' : 'Varfree Evo — chaudière murale'}
         </span>
+        <Bouton3D
+          modele={{
+            type: a.family === 'varmax' ? 'varmax' : 'varfree',
+            titre: a.family === 'varmax' ? 'Varmax 2 — vue 3D' : 'Varfree Evo — vue 3D',
+          }}
+          label="Vue 3D"
+        />
       </div>
 
       <div className="stepper">
