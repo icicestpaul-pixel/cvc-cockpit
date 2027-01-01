@@ -190,6 +190,10 @@ export type Taille = {
   p75: number; p55: number; p45: number; n: number; elec: number; ok: boolean;
   /** Épaisseur en mm lue dans le catalogue, si indiquée (Lamella 65/95/120 mm). */
   profondeur?: number;
+  /** Poids à vide en kg lu dans le catalogue. */
+  kg?: number;
+  /** Nombre d'éléments pour un Lamella. */
+  elements?: number;
   /** Nombre de tubes lu dans le catalogue (Chorus Décli’c). */
   tubes?: number;
   /** Énergie lue dans le catalogue : eau chaude, électrique ou mixte. */
@@ -201,44 +205,6 @@ export type Taille = {
 };
 export type Modele = { nom: string; gamme: Gamme; c: Raccordement[]; aVerifier: boolean; tailles: Taille[]; tubes?: number };
 
-/** Forme et dimensions du radiateur pour la vue 3D, déduites du modèle et de la taille lus en base. */
-function caracteristiques3D(m: Modele, k: Taille): { forme: 'panneau' | 'lamella' | 'vert' | 'deco' | 'sdb'; largeur: number; hauteur: number; profondeur: number; elements?: number; typePanneau?: string } {
-  const nom = m.nom.toLowerCase();
-  const type = / type (\d+)$/.exec(m.nom)?.[1] ?? '';
-  switch (m.gamme) {
-    case 'lamella': {
-      const ep = k.profondeur || Number(/ép\. (65|95|120) mm/.exec(m.nom)?.[1]) || 100;
-      return { forme: 'lamella', largeur: (k.l || 1000) / 1000, hauteur: (k.h || 600) / 1000, profondeur: ep / 1000 };
-    }
-    case 'vert':
-      return { forme: 'vert', largeur: (k.l || 450) / 1000, hauteur: (k.h || 1800) / 1000, profondeur: 0.065 };
-    case 'deco':
-      return { forme: 'deco', largeur: (k.l || 600) / 1000, hauteur: (k.h || 755) / 1000, profondeur: 0.06, elements: k.tubes ?? m.tubes };
-    case 'sdb':
-      return { forme: 'sdb', largeur: (k.l || 500) / 1000, hauteur: (k.h || 1200) / 1000, profondeur: 0.06 };
-    default: {
-      // Panneaux Reggane / T6 : profondeur selon le type (10 = 61 mm, 11 = 61, 21 = 66, 22 = 100, 33 = 155 mm).
-      const prof: Record<string, number> = { '10': 0.061, '11': 0.061, '21': 0.066, '22': 0.1, '32': 0.15, '33': 0.155 };
-      const habille = nom.includes('habill') || nom.includes('déco') || nom.includes('deco');
-      const profondeur = prof[type] ?? (/^\d?1$/.test(type) ? 0.061 : type === '21' ? 0.066 : 0.1);
-      return { forme: 'panneau', largeur: (k.l || 1000) / 1000, hauteur: (k.h || 600) / 1000, profondeur: habille ? profondeur + 0.012 : profondeur, typePanneau: type };
-    }
-  }
-}
-
-export function modele3DRadiateur(m: Modele, k: Taille): {
-  type: 'radiateur'; largeur: number; hauteur: number; profondeur: number; forme: 'panneau' | 'lamella' | 'vert' | 'deco' | 'sdb'; elements?: number; typePanneau?: string; titre: string;
-  nom: string; energie?: string; soufflant?: boolean; raccordement?: string;
-} {
-  return {
-    type: 'radiateur', ...caracteristiques3D(m, k),
-    titre: `${m.nom} — ${k.h} x ${k.l} mm`,
-    nom: m.nom,
-    energie: k.energie,
-    soufflant: k.soufflant,
-    raccordement: k.raccordement,
-  };
-}
 export type CatalogueRadiateurs = {
   modeles: Modele[];
   tailles: Map<string, { k: Taille; m: Modele }>;
@@ -306,6 +272,8 @@ export function construireCatalogue(
       nom: type ? `H ${num('hauteur')} x L ${num('longueur')} mm` : libelle.slice(m.gamme === 'sdb' ? 2 : 1).join(' — '),
       p55: num('w_55_45_20') || num('w_dt30'), p45: num('w_45_35_20'), n: num('pente_n'), elec: num('w_electrique'), ok: r.status !== 'to_confirm',
       profondeur: num('epaisseur') || num('profondeur') || undefined,
+      kg: num('kg') || undefined,
+      elements: num('elements') || num('nb_elements') || undefined,
       tubes: num('tubes') || undefined,
       energie: String(a.energie ?? '') || undefined,
       soufflant: Boolean(a.soufflant) || undefined,
@@ -318,7 +286,8 @@ export function construireCatalogue(
     ajouter(r, 'Finimetal', [p75 ? `${p75} W en 75/65/20` : '', k.elec ? `${k.elec} W électriques` : '', 'blanc RAL 9016'].filter(Boolean).join(', '));
   }
   for (const m of modeles.values()) m.tailles.sort((x, y) => x.type.localeCompare(y.type) || x.h - y.h || x.l - y.l);
-  for (const [fabricant, lignes] of robinetterie) for (const r of lignes) if (r.code && ROBINETTERIE[r.code]) ajouter(r, fabricant, '');
+  // Robinetterie, accessoires et fixations : toutes les références du catalogue pour que le pack puisse les chiffrer.
+  for (const [fabricant, lignes] of robinetterie) for (const r of lignes) if (r.code) ajouter(r, fabricant, '');
   return { modeles: [...modeles.values()].sort((x, y) => x.nom.localeCompare(y.nom, 'fr')), tailles, produits };
 }
 
@@ -330,15 +299,30 @@ export function watts(k: Taille, r: Regime): { w: number; calc: boolean } {
   return { w: Math.round(k.p75 * ((r === '55' ? 30 : 20) / 50) ** n), calc: true };
 }
 
+export type SupportRadiateur = 'MUR' | 'CLOISON' | 'SOL' | 'MIXTE';
+export const SUPPORTS: [SupportRadiateur, string][] = [
+  ['MUR', 'Mur plein'], ['CLOISON', 'Cloison légère'], ['SOL', 'Au sol'], ['MIXTE', 'Mur + pieds'],
+];
+export type ModeRobinet = 'TH' | 'MAN' | 'NON';
+export type DiametreRob = '3/8' | '1/2' | '3/4';
 export type ChoixRadiateur = {
   id: string; piece: string; modele: string; code: string; qty: number; regime: Regime; besoin: number | null;
   c: Raccordement | ''; marque: Marque | ''; forme: Forme; corps: string;
   /** '-' : sans tête, '' : tête comprise ou sans objet. */
   tete: string; tube: string;
+  /** Régime d'eau affiché et utilisé pour le calcul (schéma COSMAC). */
+  te?: number; ts?: number; ti?: number;
+  /** Fixation et support choisis. */
+  support?: SupportRadiateur; fixation?: string;
+  /** Couleur et options. */
+  ral?: string; ralTxt?: string; opts?: Record<string, boolean>;
+  /** Robinetterie : mode et diamètre. */
+  robMode?: ModeRobinet; dia?: DiametreRob;
 };
 export const RADIATEUR_DEFAUT: ChoixRadiateur = {
   id: '', piece: '', modele: 'Reggane 3010 Compact', code: 'fini-22k-600-1000', qty: 1, regime: '75', besoin: null,
-  c: 'L', marque: 'C', forme: 'e', corps: '', tete: '', tube: '',
+  c: 'L', marque: 'G', forme: 'e', corps: '', tete: '', tube: '',
+  te: 75, ts: 65, ti: 20, support: 'MUR', ral: '', opts: {}, robMode: 'TH', dia: '1/2',
 };
 const estKit = (code: string): boolean => ROBINETTERIE[code]?.role.startsWith('kit') ?? false;
 
@@ -370,7 +354,163 @@ export function normaliser(x: Partial<ChoixRadiateur>, cat: CatalogueRadiateurs)
     if (tetes.length === 0) r.tete = ''; else if (r.tete !== '-' && !tetes.includes(r.tete)) r.tete = tetes[0];
   } else { r.corps = ''; r.tete = ''; }
   if (!sortieEurocone(r)) r.tube = '';
+  // Champs du schéma COSMAC (optionnels pour les anciens choix enregistrés).
+  r.te = Number.isFinite(Number(r.te)) && Number(r.te) > 0 ? Number(r.te) : r.regime === '55' ? 55 : r.regime === '45' ? 45 : 75;
+  r.ts = Number.isFinite(Number(r.ts)) && Number(r.ts) > 0 ? Number(r.ts) : r.regime === '55' ? 45 : r.regime === '45' ? 35 : 65;
+  r.ti = Number.isFinite(Number(r.ti)) && Number(r.ti) > 0 ? Number(r.ti) : 20;
+  r.support = r.support && ['MUR', 'CLOISON', 'SOL', 'MIXTE'].includes(r.support) ? r.support : 'MUR';
+  if (r.fixation === undefined) r.fixation = '';
+  r.ral = typeof r.ral === 'string' ? r.ral : '';
+  r.ralTxt = typeof r.ralTxt === 'string' ? r.ralTxt : '';
+  r.opts = r.opts && typeof r.opts === 'object' ? r.opts : {};
+  r.dia = r.dia === '3/8' || r.dia === '3/4' ? r.dia : '1/2';
+  r.robMode = r.robMode === 'MAN' || r.robMode === 'NON' ? r.robMode : 'TH';
+  if (r.robMode === 'NON' && r.marque) { r.marque = ''; r.corps = ''; r.tete = ''; }
+  if (r.marque && r.robMode === 'MAN') r.tete = '-';
   return r;
+}
+
+// ---- Fixations : même schéma que le configurateur COSMAC, limité aux références du catalogue Supabase ----
+export type FixationRadiateur = {
+  id: string; titre: string; texte: string; supports: SupportRadiateur[];
+  ok: boolean; inclus?: boolean; aValider?: boolean; raison?: string;
+  /** [code produit, quantité par radiateur] */
+  pieces: [string, number][];
+};
+
+export function estLamella(m: Modele): boolean {
+  return m.gamme === 'lamella';
+}
+
+/** Fixations possibles pour un radiateur, avec les codes du catalogue (les pièces absentes désactivent l'option). */
+export function fixationsRadiateur(r: ChoixRadiateur, cat: CatalogueRadiateurs): FixationRadiateur[] {
+  const t = cat.tailles.get(r.code);
+  if (!t) return [];
+  const { k, m } = t;
+  const out: FixationRadiateur[] = [];
+  const ajouter = (f: Omit<FixationRadiateur, 'ok' | 'raison'>): void => {
+    const manque = f.pieces.filter(([c]) => !cat.produits.has(c)).map(([c]) => c);
+    out.push({ ...f, ok: manque.length === 0, raison: manque.length ? `Référence ${manque.join(', ')} absente du catalogue` : undefined });
+  };
+  if (!estLamella(m)) {
+    const long = k.l, haut = k.h >= 750;
+    const pieds = haut ? (long <= 1200 ? 2 : long <= 1800 ? 3 : long <= 2400 ? 4 : 5) : (long <= 1800 ? 2 : long <= 2400 ? 3 : 4);
+    out.push({
+      id: 'R_INC', titre: 'Consoles livrées avec le radiateur',
+      texte: `Rien à commander : ${long < 1800 ? 4 : 6} étriers au dos, consoles cloisons légères fournies.`,
+      supports: ['MUR', 'CLOISON'], pieces: [], ok: true, inclus: true,
+    });
+    const mcw = `fini-mcw6${k.h}2bp`;
+    ajouter({
+      id: 'R_MCW', titre: 'Jeu de consoles MCW-6 en plus',
+      texte: `${k.l < 1800 ? 'Pièce de rechange ou consoles égarées : 1 set de 2 consoles MCW-6 pour H' + k.h + ' mm.' : 'Le set du catalogue est prévu pour une longueur inférieure à 1800 mm.'}`,
+      supports: ['MUR', 'CLOISON'], pieces: long < 1800 ? [[mcw, 1]] : [],
+    });
+    if (long >= 1800) {
+      const last = out[out.length - 1];
+      last.ok = false; last.raison = 'Le jeu du catalogue est prévu pour une longueur inférieure à 1800 mm : à consulter.';
+    }
+    out.push({
+      id: 'R_PIED', titre: `Pieds centraux seuls (${pieds + 1})`,
+      texte: `Pose au sol sans mur : ${pieds} pieds pour cette taille, plus 1 pied supplémentaire exigé sans fixation murale.`,
+      supports: ['SOL'], pieces: [], ok: false, raison: 'Pieds centraux non référencés dans le catalogue Finimetal actuel.',
+    });
+    out.push({
+      id: 'R_MIXTE', titre: `Consoles livrées + ${pieds} pieds centraux`,
+      texte: 'Les pieds soulagent le mur, les consoles tiennent le radiateur.',
+      supports: ['MIXTE'], pieces: [], ok: false, raison: 'Pieds centraux non référencés dans le catalogue Finimetal actuel.',
+    });
+  } else {
+    const n = k.elements || Math.max(6, Math.round((k.l - 4) / 30));
+    const cons = n <= 51 ? 2 : 4;
+    const pieds = n <= 50 ? 2 : 3;
+    const leger = n <= 41 ? 2 : n <= 51 ? (k.profondeur === 120 || k.h === 1000 ? 3 : 2) : 3;
+    ajouter({
+      id: 'L_V25', titre: 'Consoles à visser 20-25',
+      texte: `${cons} consoles à visser Lamella 20-25 avec cavaliers.`,
+      supports: ['MUR'], pieces: [['fini-042025', cons]],
+    });
+    ajouter({
+      id: 'L_V50', titre: 'Consoles à visser 30-40-50',
+      texte: `${cons} consoles à visser Lamella 30-40-50 avec cavaliers.`,
+      supports: ['MUR'], pieces: [['fini-43450', cons]],
+    });
+    ajouter({
+      id: 'L_S100', titre: 'Consoles à sceller de 100', texte: 'Scellées dans la maçonnerie. Le catalogue ne donne pas le nombre : quantité à valider.',
+      supports: ['MUR'], pieces: [['fini-6903001', cons]], aValider: true,
+    });
+    ajouter({
+      id: 'L_S160', titre: 'Consoles à sceller de 160', texte: 'Scellées dans la maçonnerie. Le catalogue ne donne pas le nombre : quantité à valider.',
+      supports: ['MUR'], pieces: [['fini-6903002', cons]], aValider: true,
+    });
+    const supp = RAD_SUPPORT_LEGER[k.h];
+    ajouter({
+      id: 'L_LEG', titre: 'Supports cloisons légères',
+      texte: `${leger} supports cloisons légères pour H${k.h} mm. Écartement réglable de 10 à 35 mm.`,
+      supports: ['CLOISON'], pieces: supp ? [[`fini-${supp}`, leger]] : [],
+    });
+    if (!supp) { const last = out[out.length - 1]; last.ok = false; last.raison = "N'existe qu'à partir de la hauteur 400 mm."; }
+    const piedCode = RAD_PIED_VIS[k.h];
+    ajouter({
+      id: 'L_PV', titre: 'Pieds réglables à visser',
+      texte: `${pieds} pieds réglables à visser pour H${k.h} mm. Réglage jusqu'à 115 mm entre le sol et le bas du radiateur.`,
+      supports: ['SOL'], pieces: piedCode ? [[piedCode, pieds]] : [],
+    });
+    if (!piedCode) { const last = out[out.length - 1]; last.ok = false; last.raison = 'Compatible avec les hauteurs 250 à 1000 mm uniquement.'; }
+    const amov = pieAmovible(k.profondeur);
+    ajouter({
+      id: 'L_PA', titre: 'Pieds amovibles + consoles à visser',
+      texte: `${pieds} pieds amovibles. Le catalogue impose de les associer à des consoles murales.`,
+      supports: ['MIXTE'], pieces: amov ? [[amov, pieds], ['fini-042025', cons]] : [['fini-042025', cons]],
+    });
+    if (!amov) { const last = out[out.length - 1]; last.ok = false; last.raison = 'Pied amovible absent du catalogue pour cette épaisseur.'; }
+  }
+  return out;
+}
+
+const RAD_SUPPORT_LEGER: Record<number, string> = { 400: '6903011', 500: '6903012', 600: '6903013', 700: '6903014', 800: '6903015', 1000: '6903016' };
+const RAD_PIED_VIS: Record<number, string> = {
+  250: 'fini-05025l', 400: 'fini-05040l', 500: 'fini-05050l', 600: 'fini-05060l', 700: 'fini-05070l', 800: 'fini-05080l', 1000: 'fini-05100l',
+};
+function pieAmovible(ep?: number): string | undefined {
+  return ep === 65 ? 'fini-6903021' : ep === 95 ? 'fini-6903022' : ep === 120 ? 'fini-6903023' : undefined;
+}
+
+/** Fixation retenue : choix explicite s'il est valide, sinon la première compatible avec le support. */
+export function fixationActive(r: ChoixRadiateur, cat: CatalogueRadiateurs): FixationRadiateur | null {
+  if (r.fixation === 'AUCUNE') return null;
+  const dispo = fixationsRadiateur(r, cat).filter((f) => f.supports.includes(r.support ?? 'MUR'));
+  return dispo.find((f) => f.id === r.fixation && f.ok) ?? dispo.find((f) => f.ok) ?? null;
+}
+
+/** Pièces de fixation par radiateur. */
+export function kitFixation(r: ChoixRadiateur, cat: CatalogueRadiateurs): PieceKit[] {
+  const f = fixationActive(r, cat);
+  if (!f || !f.ok) return [];
+  return f.pieces.filter(([c]) => cat.produits.has(c)).map(([code, n]) => ({ code, n, lot: 1 }));
+}
+
+export type OptionRadiateur = { k: string; t: string; code?: string; l?: string; q?: number; parRad?: boolean };
+export function optionsRadiateur(r: ChoixRadiateur, cat: CatalogueRadiateurs): OptionRadiateur[] {
+  const t = cat.tailles.get(r.code);
+  if (!t) return [];
+  const o: OptionRadiateur[] = [];
+  const prod = (c: string): boolean => cat.produits.has(c);
+  if (!estLamella(t.m)) {
+    if (prod('fini-kitrehab60')) o.push({ k: 'rehab', t: 'Kit de réhabilitation (raccordement réglable 60 à 158 mm)', code: 'fini-kitrehab60', l: 'Kit de réhabilitation bitube', q: 1, parRad: true });
+    if (prod('fini-fesch00zg')) o.push({ k: 'cle', t: 'Clé à purge', code: 'fini-fesch00zg', l: 'Clé à purge', q: 1 });
+  }
+  if (r.robMode === 'NON' && prod('fini-6903121')) o.push({ k: 'reduc', t: 'Raccordement en 12/17 : 2 réductions 15/12', code: 'fini-6903121', l: 'Réduction Ø 15/21 - Ø 12/17', q: 2, parRad: true });
+  return o;
+}
+export function kitOptions(r: ChoixRadiateur, cat: CatalogueRadiateurs): PieceKit[] {
+  const out: PieceKit[] = [];
+  const prod = (c: string): boolean => cat.produits.has(c);
+  for (const o of optionsRadiateur(r, cat)) {
+    if (r.opts?.[o.k] && o.code && prod(o.code)) out.push({ code: o.code, n: o.q ?? 1, lot: 1 });
+  }
+  if (r.dia === '3/8' && r.marque && r.robMode !== 'NON' && prod('fini-6903121')) out.push({ code: 'fini-6903121', n: 2, lot: 1 });
+  return out;
 }
 
 export type PieceKit = { code: string; n: number; lot: number };
@@ -397,7 +537,7 @@ export function genererRadiateurs(liste: ChoixRadiateur[], cat: CatalogueRadiate
   const sommes = new Map<string, { n: number; lot: number; pieces: Map<string, number>; note: string }>();
   for (const e of liste) {
     const r = normaliser(e, cat);
-    for (const k of kit(r, cat)) {
+    for (const k of [...kit(r, cat), ...kitFixation(r, cat), ...kitOptions(r, cat)]) {
       const s = sommes.get(k.code) ?? { n: 0, lot: k.lot, pieces: new Map<string, number>(), note: '' };
       s.n += k.n * r.qty;
       if (k.code === r.code && r.piece.trim()) s.pieces.set(r.piece.trim(), (s.pieces.get(r.piece.trim()) ?? 0) + r.qty);

@@ -34,7 +34,6 @@ import {
   produitVanne,
   type ChoixVanne,
 } from './modules/vannes-equipements/regles';
-import { Bouton3D } from './modules/3d/Model3D';
 import Welcome from './Welcome';
 import HomeMenu, { CategorieIcon, MarqueChip } from './HomeMenu';
 import DemandePrixModal from './modules/radiateurs/DemandePrixModal';
@@ -678,26 +677,6 @@ export default function App() {
         <strong>{f.name}</strong>
         {sub && <span className="choice-sub">{sub}</span>}
         {f.description && <span className="choice-meta">{f.description}</span>}
-        {boilerFamily && (
-          <Bouton3D
-            modele={{
-              type: boilerFamily === 'varmax' ? 'varmax' : 'varfree',
-              titre: `${f.name} — vue 3D`,
-              options: active && answers.chaudiere
-                ? {
-                    qty: answers.chaudiere.qty,
-                    hydraulicKit: answers.chaudiere.hydraulicKit,
-                    flue: answers.chaudiere.flue,
-                    isolation: answers.chaudiere.isolation,
-                    neutralise: answers.chaudiere.neutralise,
-                    v3vCircuits: answers.chaudiere.v3vCircuits,
-                  }
-                : { qty: 1, hydraulicKit: true, flue: 'B23' },
-            }}
-            label="Vue 3D"
-            className="btn btn-ghost btn-sm menu-3d"
-          />
-        )}
         {active && (
           <>
             <span className="pack-tag">Dans le pack</span>
@@ -851,7 +830,7 @@ export default function App() {
             aria-haspopup="true"
             onClick={() => setNavOpen((v) => !v)}
           >
-            Chaudières ▾
+            Chaudières Atlantic ▾
           </button>
           {navOpen && (
             <div className="nav-menu" role="menu">
@@ -906,7 +885,7 @@ export default function App() {
             setView('vannes');
           }}
         >
-          Vannes et équipements
+          Vannes Papillon & Brides
         </button>
         <button
           type="button"
@@ -1277,6 +1256,8 @@ export default function App() {
               nbRadiateurs={answers.radiateurs.length}
               onVannes={() => setView('vannes')}
               nbVannes={answers.vannes.length}
+              onListing={goPack}
+              nbLignes={activeCount}
             />
           )}
         </section>
