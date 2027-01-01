@@ -1,0 +1,443 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
+import {
+  addManualLine,
+  emptyProject,
+  mergeGenerated,
+  removeManualLine,
+  setQty,
+  toggleRemoved,
+} from './core/bom';
+import type { BomLine, Project } from './core/types';
+import {
+  cloudDelete,
+  cloudEnabled,
+  cloudList,
+  cloudSave,
+  type CloudProject,
+} from './core/supabase';
+import Configurator from './modules/chaudieres-atlantic/Configurator';
+import { getProduct } from './modules/chaudieres-atlantic/catalog';
+import {
+  DEFAULT_ANSWERS,
+  configLabel,
+  generateBoilerLines,
+  normalizeAnswers,
+  type BoilerAnswers,
+} from './modules/chaudieres-atlantic/rules';
+
+const STORAGE_KEY = 'cvc-cockpit-project-v1';
+const MODULE_ID = 'chaudieres-atlantic';
+
+type Persisted = { project: Project; answers: BoilerAnswers; cloudId: string | null };
+
+function load(): Persisted {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const data = JSON.parse(raw) as Partial<Persisted>;
+      if (data.project && data.answers) {
+        return {
+          project: { ...emptyProject(), ...data.project },
+          answers: normalizeAnswers({ ...DEFAULT_ANSWERS, ...data.answers }),
+          cloudId: data.cloudId ?? null,
+        };
+      }
+    }
+  } catch {
+    /* stockage illisible : on repart d'un projet vide */
+  }
+  return { project: emptyProject(), answers: DEFAULT_ANSWERS, cloudId: null };
+}
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+export default function App() {
+  const [initial] = useState(load);
+  const [answers, setAnswers] = useState<BoilerAnswers>(initial.answers);
+  const [project, setProject] = useState<Project>(initial.project);
+  const [cloudId, setCloudId] = useState<string | null>(initial.cloudId);
+
+  const [cloudMsg, setCloudMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [showCloud, setShowCloud] = useState(false);
+  const [cloudRows, setCloudRows] = useState<CloudProject[]>([]);
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ project, answers, cloudId }));
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [project, answers, cloudId]);
+
+  useEffect(() => {
+    const a = normalizeAnswers(answers);
+    const generated = generateBoilerLines(a);
+    setProject((p) => ({
+      ...p,
+      lines: mergeGenerated(p.lines, generated, getProduct, {
+        moduleId: MODULE_ID,
+        moduleLabel: 'Chaudières Atlantic',
+        configLabel: configLabel(a),
+      }),
+    }));
+  }, [answers]);
+
+  const visible = useMemo(() => project.lines, [project.lines]);
+  const activeCount = visible.filter((l) => !l.removed).length;
+  const totalUnits = visible
+    .filter((l) => !l.removed)
+    .reduce((sum, l) => sum + l.qty, 0);
+
+  async function handleSave(): Promise<void> {
+    if (!cloudEnabled) {
+      setCloudMsg('Supabase non configuré : variables VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY absentes.');
+      return;
+    }
+    if (!project.name.trim()) {
+      setCloudMsg('Donne un nom au projet avant d’enregistrer.');
+      return;
+    }
+    setBusy(true);
+    setCloudMsg('Enregistrement…');
+    try {
+      const saved = await cloudSave(cloudId, {
+        name: project.name.trim(),
+        client: project.client.trim(),
+        answers,
+        lines: project.lines,
+      });
+      setCloudId(saved.id);
+      setCloudMsg('Projet enregistré dans Supabase.');
+    } catch (e) {
+      setCloudMsg('Échec de l’enregistrement : ' + errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openCloud(): Promise<void> {
+    setShowCloud(true);
+    setCloudLoading(true);
+    setCloudError(null);
+    try {
+      setCloudRows(await cloudList());
+    } catch (e) {
+      setCloudError(errorText(e));
+    } finally {
+      setCloudLoading(false);
+    }
+  }
+
+  async function handleDeleteCloud(p: CloudProject): Promise<void> {
+    if (!window.confirm(`Supprimer le projet « ${p.name || 'sans nom'} » de Supabase ?`)) return;
+    try {
+      await cloudDelete(p.id);
+      setCloudRows((rows) => rows.filter((r) => r.id !== p.id));
+      if (cloudId === p.id) setCloudId(null);
+    } catch (e) {
+      setCloudError(errorText(e));
+    }
+  }
+
+  function loadCloud(p: CloudProject): void {
+    setProject({ name: p.name, client: p.client, lines: p.lines ?? [] });
+    setAnswers(
+      normalizeAnswers({
+        ...DEFAULT_ANSWERS,
+        ...(typeof p.answers === 'object' && p.answers !== null
+          ? (p.answers as Partial<BoilerAnswers>)
+          : {}),
+      }),
+    );
+    setCloudId(p.id);
+    setShowCloud(false);
+    setCloudMsg('Projet chargé depuis Supabase.');
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="logo">CVC</span>
+          <span className="brand-text">
+            <strong>CVC Cockpit</strong>
+            <span>Chaudières Atlantic — Varmax 2 &amp; Varfree Evo</span>
+          </span>
+        </div>
+        <div className="project-fields">
+          <input
+            placeholder="Nom du projet"
+            value={project.name}
+            onChange={(e) => setProject((p) => ({ ...p, name: e.target.value }))}
+          />
+          <input
+            placeholder="Client"
+            value={project.client}
+            onChange={(e) => setProject((p) => ({ ...p, client: e.target.value }))}
+          />
+        </div>
+        <div className="cloud-actions">
+          <span className={`cloud-dot ${cloudEnabled ? 'cloud-ok' : 'cloud-off'}`}>
+            {cloudEnabled ? 'Supabase connecté' : 'Local seulement'}
+          </span>
+          <button type="button" className="btn btn-light btn-sm" onClick={openCloud}>
+            Ouvrir
+          </button>
+          <button
+            type="button"
+            className="btn btn-light btn-sm"
+            onClick={handleSave}
+            disabled={busy}
+          >
+            {busy ? 'Enregistrement…' : cloudId ? 'Mettre à jour' : 'Enregistrer'}
+          </button>
+          {cloudMsg && (
+            <button
+              type="button"
+              className="cloud-msg"
+              title="Masquer le message"
+              onClick={() => setCloudMsg('')}
+            >
+              {cloudMsg}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {showCloud && (
+        <div className="modal-backdrop" onClick={() => setShowCloud(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h2>Projets dans Supabase</h2>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowCloud(false)}>
+                Fermer
+              </button>
+            </div>
+            {cloudLoading && <p className="hint">Chargement…</p>}
+            {cloudError && <p className="cloud-error">Erreur : {cloudError}</p>}
+            {!cloudLoading && !cloudError && cloudRows.length === 0 && (
+              <p className="hint">Aucun projet enregistré pour l’instant.</p>
+            )}
+            <ul className="cloud-list">
+              {cloudRows.map((p) => (
+                <li key={p.id} className="cloud-row">
+                  <div className="cloud-row-main">
+                    <strong>{p.name || 'Projet sans nom'}</strong>
+                    <span className="hint">
+                      {p.client || 'Sans client'} • {new Date(p.updated_at).toLocaleString('fr-FR')} •{' '}
+                      {Array.isArray(p.lines) ? p.lines.length : 0} ligne(s)
+                    </span>
+                  </div>
+                  <div className="cloud-row-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => loadCloud(p)}
+                    >
+                      Charger
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => handleDeleteCloud(p)}
+                    >
+                      Supprimer
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      <main className="layout">
+        <section className="work">
+          <Configurator
+            answers={answers}
+            onChange={setAnswers}
+            onReset={() => setAnswers(DEFAULT_ANSWERS)}
+          />
+        </section>
+
+        <aside className="bom">
+          <div className="bom-head">
+            <div>
+              <h2>Nomenclature</h2>
+              <span className="bom-count">
+                {activeCount} ligne(s) • {totalUnits} unité(s)
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                if (project.lines.length === 0) return;
+                if (window.confirm('Vider la nomenclature ? Toutes les lignes seront effacées.')) {
+                  setProject((p) => ({ ...p, lines: [] }));
+                }
+              }}
+            >
+              Vider
+            </button>
+          </div>
+
+          {visible.length === 0 && (
+            <p className="bom-empty">
+              La liste se remplit automatiquement selon tes choix. Tu peux aussi ajouter une ligne
+              libre en bas.
+            </p>
+          )}
+
+          <ul className="bom-list">
+            {visible.map((line) => (
+              <BomRow
+                key={line.key}
+                line={line}
+                onQty={(q) => setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))}
+                onToggle={() =>
+                  setProject((p) => ({ ...p, lines: toggleRemoved(p.lines, line.key) }))
+                }
+                onDelete={() =>
+                  setProject((p) => ({ ...p, lines: removeManualLine(p.lines, line.key) }))
+                }
+              />
+            ))}
+          </ul>
+
+          <ManualAdd
+            onAdd={(input) => setProject((p) => ({ ...p, lines: addManualLine(p.lines, input) }))}
+          />
+        </aside>
+      </main>
+    </div>
+  );
+}
+
+function BomRow({
+  line,
+  onQty,
+  onToggle,
+  onDelete,
+}: {
+  line: BomLine;
+  onQty: (q: number) => void;
+  onToggle: () => void;
+  onDelete: () => void;
+}) {
+  const origin =
+    'manual' in line.origin
+      ? 'Ajout manuel'
+      : `${line.origin.moduleLabel} • ${line.origin.configLabel}`;
+
+  return (
+    <li className={`bom-row ${line.removed ? 'bom-removed' : ''}`}>
+      <div className="bom-main">
+        <div className="bom-title">
+          <strong>{line.designation}</strong>
+          {line.status === 'to_confirm' && (
+            <span className="badge badge-warn" title={line.source?.note}>
+              à confirmer
+            </span>
+          )}
+          {line.touched && <span className="badge badge-edit">quantité modifiée</span>}
+          {line.obsolete && <span className="badge badge-warn">n’est plus générée</span>}
+        </div>
+        {line.characteristics && <div className="bom-sub">{line.characteristics}</div>}
+        <div className="bom-meta">
+          <span className="mono">Réf. {line.reference || '—'}</span>
+          <span>{line.manufacturer}</span>
+          <span>{origin}</span>
+        </div>
+        {line.source && (
+          <div className="bom-source">
+            Source : {line.source.doc}
+            {line.source.ref ? ` — ${line.source.ref}` : ''}
+          </div>
+        )}
+        {line.note && <div className="bom-note">{line.note}</div>}
+      </div>
+
+      <div className="bom-side">
+        <div className="qty">
+          <input
+            type="number"
+            min={0}
+            step={1}
+            value={line.qty}
+            onChange={(e) => onQty(Number(e.target.value))}
+            aria-label={`Quantité ${line.designation}`}
+          />
+          <span>{line.unit}</span>
+        </div>
+        {line.manual ? (
+          <button type="button" className="link-btn" onClick={onDelete}>
+            Supprimer
+          </button>
+        ) : (
+          <button type="button" className="link-btn" onClick={onToggle}>
+            {line.removed ? 'Rétablir' : 'Retirer'}
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function ManualAdd({
+  onAdd,
+}: {
+  onAdd: (input: { designation: string; reference: string; qty: number; unit: string }) => void;
+}) {
+  const [designation, setDesignation] = useState('');
+  const [reference, setReference] = useState('');
+  const [qty, setQty] = useState('1');
+
+  const submit = (e: FormEvent): void => {
+    e.preventDefault();
+    if (!designation.trim()) return;
+    onAdd({
+      designation,
+      reference,
+      qty: Math.max(1, Number(qty) || 1),
+      unit: 'U',
+    });
+    setDesignation('');
+    setReference('');
+    setQty('1');
+  };
+
+  return (
+    <form className="manual" onSubmit={submit}>
+      <div className="manual-title">Ajouter une ligne libre</div>
+      <input
+        placeholder="Désignation"
+        value={designation}
+        onChange={(e) => setDesignation(e.target.value)}
+      />
+      <div className="manual-row">
+        <input
+          placeholder="Référence"
+          value={reference}
+          onChange={(e) => setReference(e.target.value)}
+        />
+        <input
+          type="number"
+          min={1}
+          value={qty}
+          onChange={(e) => setQty(e.target.value)}
+          aria-label="Quantité"
+        />
+        <button type="submit" className="btn btn-primary btn-sm">
+          Ajouter
+        </button>
+      </div>
+    </form>
+  );
+}
