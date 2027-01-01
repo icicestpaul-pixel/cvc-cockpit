@@ -5,41 +5,110 @@ import { GAMMES } from './modules/radiateurs/regles';
 export type IconeCategorie = 'chaudiere' | 'radiateur' | 'ecs';
 
 /** Logos génériques (pictogrammes) pour représenter chaque catégorie de produit. */
-export function CategorieIcon({ type, size = 40 }: { type: IconeCategorie; size?: number }) {
+export function CategorieIcon({ type, size = 46 }: { type: IconeCategorie; size?: number }) {
   if (type === 'chaudiere') {
     return (
       <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-        <rect x="9" y="12" width="30" height="30" rx="7" stroke="currentColor" strokeWidth="2.4" />
-        <path d="M18 12V6h12v6" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
-        <circle cx="24" cy="27" r="6" stroke="currentColor" strokeWidth="2.4" />
-        <path d="M24 23.5c1.6 1.6 1.6 3.4 0 5-1.6-1.6-1.6-3.4 0-5Z" fill="currentColor" />
-        <path d="M14 36h20" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+        <defs>
+          <linearGradient id="bird-boiler-body" x1="10" y1="12" x2="38" y2="42" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#ffffff" />
+            <stop offset="1" stopColor="#e3ecfb" />
+          </linearGradient>
+          <linearGradient id="bird-boiler-dial" x1="18" y1="20" x2="30" y2="34" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#3f8cff" />
+            <stop offset="1" stopColor="#0058d6" />
+          </linearGradient>
+          <linearGradient id="bird-boiler-flame" x1="24" y1="24" x2="24" y2="31" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#ffe08a" />
+            <stop offset="1" stopColor="#ff9f0a" />
+          </linearGradient>
+        </defs>
+        {/* conduit de fumée */}
+        <path d="M18.5 12V7.5a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5V12" fill="#c9d6ea" stroke="#0a6cff" strokeWidth="1.6" strokeLinejoin="round" />
+        {/* corps de chaudière */}
+        <rect x="8" y="12" width="32" height="30" rx="9" fill="url(#bird-boiler-body)" stroke="#0a6cff" strokeWidth="1.8" />
+        {/* bandeau de commande */}
+        <rect x="13" y="16" width="22" height="5" rx="2.5" fill="#0a6cff" opacity="0.16" />
+        <circle cx="17" cy="18.5" r="1.3" fill="#34c759" />
+        <path d="M22 18.5h10" stroke="#0a6cff" strokeWidth="1.6" strokeLinecap="round" opacity="0.6" />
+        {/* cadran et flamme */}
+        <circle cx="24" cy="27.5" r="7" fill="url(#bird-boiler-dial)" />
+        <circle cx="24" cy="27.5" r="7" stroke="#ffffff" strokeWidth="1.4" opacity="0.55" />
+        <path
+          d="M24 23.6c2.2 2.5 3.3 4.2 3.3 5.9a3.3 3.3 0 0 1-6.6 0c0-1.7 1.1-3.4 3.3-5.9Z"
+          fill="url(#bird-boiler-flame)"
+        />
+        {/* socle */}
+        <path d="M15 37.5h18" stroke="#0a6cff" strokeWidth="1.8" strokeLinecap="round" opacity="0.45" />
       </svg>
     );
   }
   if (type === 'radiateur') {
     return (
       <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-        <rect x="8" y="11" width="32" height="26" rx="4" stroke="currentColor" strokeWidth="2.4" />
-        <path
-          d="M15 13v22M21 13v22M27 13v22M33 13v22"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-        />
-        <path d="M14 37v5M34 37v5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+        <defs>
+          <linearGradient id="bird-rad-fin" x1="0" y1="10" x2="0" y2="38" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#ffffff" />
+            <stop offset="1" stopColor="#dbe7fb" />
+          </linearGradient>
+        </defs>
+        {/* pieds et vannes */}
+        <path d="M15 38v4.5M33 38v4.5" stroke="#0a6cff" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="11" cy="40" r="2.6" fill="#0a6cff" />
+        <path d="M37 40h4" stroke="#0a6cff" strokeWidth="2" strokeLinecap="round" />
+        {/* ailettes du radiateur */}
+        {[9.5, 16.5, 23.5, 30.5].map((x) => (
+          <rect
+            key={x}
+            x={x}
+            y="11"
+            width="6"
+            height="27"
+            rx="3"
+            fill="url(#bird-rad-fin)"
+            stroke="#0a6cff"
+            strokeWidth="1.6"
+          />
+        ))}
+        {/* grille du haut */}
+        <rect x="9.5" y="7.5" width="27" height="5" rx="2.5" fill="#0a6cff" opacity="0.85" />
+        <path d="M14 10h4M22 10h4M30 10h2" stroke="#ffffff" strokeWidth="1.3" strokeLinecap="round" opacity="0.8" />
+        {/* chaleur */}
+        <path d="M19 3.6c1 1.2 1.4 2 1.4 2.8a1.4 1.4 0 0 1-2.8 0c0-.8.4-1.6 1.4-2.8Z" fill="#ff9f0a" />
+        <path d="M27 2.6c1.2 1.4 1.7 2.4 1.7 3.3a1.7 1.7 0 0 1-3.4 0c0-.9.5-1.9 1.7-3.3Z" fill="#ffb340" opacity="0.85" />
       </svg>
     );
   }
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <rect x="13" y="7" width="22" height="34" rx="11" stroke="currentColor" strokeWidth="2.4" />
-      <path d="M18 16h12M18 21h12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <defs>
+        <linearGradient id="bird-ecs-tank" x1="12" y1="6" x2="36" y2="42" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#ffffff" />
+          <stop offset="1" stopColor="#dce8fb" />
+        </linearGradient>
+        <linearGradient id="bird-ecs-drop" x1="24" y1="25" x2="24" y2="36" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#5ac8fa" />
+          <stop offset="1" stopColor="#0071e3" />
+        </linearGradient>
+      </defs>
+      {/* arrivées d'eau */}
+      <path d="M18 38v5M30 38v5" stroke="#0a6cff" strokeWidth="1.8" strokeLinecap="round" />
+      {/* ballon */}
+      <rect x="12" y="6" width="24" height="36" rx="12" fill="url(#bird-ecs-tank)" stroke="#0a6cff" strokeWidth="1.8" />
+      {/* reflet */}
+      <path d="M17.5 13c0-2 1.5-3.5 3.5-3.5" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
+      {/* bandeau et témoin */}
+      <rect x="17" y="11" width="14" height="4" rx="2" fill="#0a6cff" opacity="0.16" />
+      <circle cx="20" cy="13" r="1.1" fill="#34c759" />
+      <path d="M23.5 13h5" stroke="#0a6cff" strokeWidth="1.5" strokeLinecap="round" opacity="0.55" />
+      {/* goutte d'eau chaude */}
       <path
-        d="M24 29c2.4 2.6 3.4 4.4 3.4 6a3.4 3.4 0 0 1-6.8 0c0-1.6 1-3.4 3.4-6Z"
-        fill="currentColor"
+        d="M24 23.2c3 3.6 4.6 5.9 4.6 8.3a4.6 4.6 0 0 1-9.2 0c0-2.4 1.6-4.7 4.6-8.3Z"
+        fill="url(#bird-ecs-drop)"
       />
-      <path d="M19 41h10" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M22 31.6a2.2 2.2 0 0 0 1.8 2.1" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />
+      {/* flamme discrète */}
+      <path d="M38 12c1.3 1.6 1.9 2.7 1.9 3.7a1.9 1.9 0 0 1-3.8 0c0-1 .6-2.1 1.9-3.7Z" fill="#ff9f0a" />
     </svg>
   );
 }
