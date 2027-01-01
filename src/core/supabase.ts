@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type Session } from '@supabase/supabase-js';
 import type { BomLine } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -13,6 +13,7 @@ export type CloudProject = {
   client: string;
   answers: unknown;
   lines: BomLine[];
+  owner_id: string;
   created_at: string;
   updated_at: string;
 };
@@ -30,6 +31,41 @@ function requireClient() {
   }
   return cloud;
 }
+
+/* ---------- Authentification ---------- */
+
+export async function currentSession(): Promise<Session | null> {
+  if (!cloud) return null;
+  const { data } = await cloud.auth.getSession();
+  return data.session;
+}
+
+export function onAuthChange(cb: (session: Session | null) => void): () => void {
+  if (!cloud) return () => {};
+  const { data } = cloud.auth.onAuthStateChange((_event, session) => cb(session));
+  return () => data.subscription.unsubscribe();
+}
+
+export async function signIn(email: string, password: string): Promise<void> {
+  const { error } = await requireClient().auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+
+export async function signUp(
+  email: string,
+  password: string,
+): Promise<{ needsConfirmation: boolean }> {
+  const { data, error } = await requireClient().auth.signUp({ email, password });
+  if (error) throw error;
+  return { needsConfirmation: !data.session };
+}
+
+export async function signOut(): Promise<void> {
+  const { error } = await requireClient().auth.signOut();
+  if (error) throw error;
+}
+
+/* ---------- Projets de l'utilisateur connecté ---------- */
 
 export async function cloudList(): Promise<CloudProject[]> {
   const { data, error } = await requireClient()
