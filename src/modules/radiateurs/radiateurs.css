@@ -170,7 +170,7 @@
 }
 .radx-prop-corps { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .radx-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 2px; }
-.radx-tag { padding: 1px 5px; border-radius: 4px; font-size: 9px; font-weight: 900; }
+.radx-tag { padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 900; }
 .radx-tag-vert { background: #059669; color: #fff; }
 .radx-tag-bleu { background: #e0f2fe; color: #075985; }
 .radx-tag-violet { background: #ede9fe; color: #5b21b6; }
@@ -194,6 +194,10 @@
 .radx-scene-btn-cotes { background: #1e293b; color: #e2e8f0; }
 .radx-scene-btn-cotes-on { background: #34d399; color: #0f172a; }
 .radx-canvas-wrap { width: 100%; height: 400px; }
+@media (min-width: 1024px) {
+  /* Colonne droite large : panneau moins panoramique pour que le radiateur occupe mieux la scène. */
+  .radx-canvas-wrap { height: auto; aspect-ratio: 16 / 10; max-height: 560px; }
+}
 .radx-canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
 .radx-canvas:active { cursor: grabbing; }
 .radx-scene-erreur { height: 240px; display: flex; align-items: center; justify-content: center; padding: 20px; color: #fca5a5; font-size: 12px; font-weight: 700; text-align: center; }
@@ -212,7 +216,7 @@
 .radx-tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 640px) { .radx-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .radx-tuile { padding: 8px; border-radius: 12px; background: var(--rx-fond); border: 1px solid var(--rx-ligne); display: flex; flex-direction: column; gap: 2px; }
-.radx-tuile span { font-size: 9px; font-weight: 800; text-transform: uppercase; color: #94a3b8; }
+.radx-tuile span { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #94a3b8; }
 .radx-tuile strong { font-size: 12px; font-weight: 800; color: #1e293b; }
 .radx-barres { display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
 .radx-barre-ligne { display: grid; grid-template-columns: 5.5rem 1fr 5rem; align-items: center; gap: 8px; }
