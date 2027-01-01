@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import type { CatalogFamily } from './modules/chaudieres-atlantic/catalogDb';
 import { GAMMES } from './modules/radiateurs/regles';
+import { FAMILLES } from './modules/vannes-equipements/vannesEquipementsData';
 
-export type IconeCategorie = 'chaudiere' | 'radiateur' | 'ecs';
+export type IconeCategorie = 'chaudiere' | 'radiateur' | 'ecs' | 'vanne';
 
 /** Logos génériques (pictogrammes) pour représenter chaque catégorie de produit. */
 export function CategorieIcon({ type, size = 46 }: { type: IconeCategorie; size?: number }) {
@@ -79,6 +80,32 @@ export function CategorieIcon({ type, size = 46 }: { type: IconeCategorie; size?
       </svg>
     );
   }
+  if (type === 'vanne') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="bird-vanne-body" x1="8" y1="14" x2="40" y2="34" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#ffffff" />
+            <stop offset="1" stopColor="#dbe7fb" />
+          </linearGradient>
+        </defs>
+        {/* brides de raccordement */}
+        <path d="M4 22v4M44 22v4" stroke="#0a6cff" strokeWidth="2.2" strokeLinecap="round" />
+        <rect x="4" y="16" width="4" height="16" rx="2" fill="#0a6cff" opacity="0.35" />
+        <rect x="40" y="16" width="4" height="16" rx="2" fill="#0a6cff" opacity="0.35" />
+        {/* corps et papillon */}
+        <circle cx="24" cy="24" r="12" fill="url(#bird-vanne-body)" stroke="#0a6cff" strokeWidth="1.8" />
+        <ellipse cx="24" cy="24" rx="8" ry="4.5" transform="rotate(-28 24 24)" fill="#0a6cff" opacity="0.85" />
+        <path d="M24 34v6" stroke="#0a6cff" strokeWidth="2.2" strokeLinecap="round" />
+        {/* volant / poignée */}
+        <path d="M16 40h16" stroke="#0a6cff" strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="16" cy="40" r="2" fill="#0a6cff" />
+        <circle cx="32" cy="40" r="2" fill="#0a6cff" />
+        {/* goutte ACS */}
+        <path d="M24 7.5c1.6 1.9 2.4 3.1 2.4 4.3a2.4 2.4 0 0 1-4.8 0c0-1.2.8-2.4 2.4-4.3Z" fill="#34c759" />
+      </svg>
+    );
+  }
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
       <defs>
@@ -130,6 +157,8 @@ type Props = {
   onRubis: () => void;
   onRadiateurs: () => void;
   nbRadiateurs: number;
+  onVannes: () => void;
+  nbVannes: number;
 };
 
 export default function HomeMenu({
@@ -139,6 +168,8 @@ export default function HomeMenu({
   onRubis,
   onRadiateurs,
   nbRadiateurs,
+  onVannes,
+  nbVannes,
 }: Props) {
   const chaudieres = families.filter((f) => familleDe(f) === 'chaudiere');
   const ecs = families.filter((f) => familleDe(f) === 'ecs');
@@ -226,6 +257,35 @@ export default function HomeMenu({
           {nbRadiateurs > 0 && (
             <span className="pack-tag">{nbRadiateurs} choix dans le pack</span>
           )}
+        </div>
+      </section>
+
+      <section className="card categorie-card">
+        <div className="categorie-head">
+          <span className="categorie-icone">
+            <CategorieIcon type="vanne" />
+          </span>
+          <div className="categorie-titre">
+            <h2>
+              Vannes et équipements <MarqueChip marque="Sferaco · Tecofi · Watts" />
+            </h2>
+            <p className="hint">
+              Robinetterie industrielle avec codes Cosmac, filtre DN / pouces et kits de raccordement automatiques.
+            </p>
+          </div>
+        </div>
+        <div className="options-liste">
+          {FAMILLES.map((f) => (
+            <span className="option-pill" key={f.id}>
+              {f.label}
+            </span>
+          ))}
+        </div>
+        <div className="menu-actions">
+          <button type="button" className="btn btn-primary" onClick={onVannes}>
+            Configurer les vannes et équipements
+          </button>
+          {nbVannes > 0 && <span className="pack-tag">{nbVannes} choix dans le pack</span>}
         </div>
       </section>
     </div>

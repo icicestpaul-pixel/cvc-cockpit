@@ -26,6 +26,14 @@ import {
 import Configurator from './modules/chaudieres-atlantic/Configurator';
 import RubisConfigurator from './modules/rubis-atlantic/RubisConfigurator';
 import RadiateursConfigurator from './modules/radiateurs/RadiateursConfigurator';
+import VannesConfigurator from './modules/vannes-equipements/VannesConfigurator';
+import {
+  alertesVannes,
+  configLabelVannes,
+  genererVannes,
+  produitVanne,
+  type ChoixVanne,
+} from './modules/vannes-equipements/regles';
 import { Bouton3D } from './modules/3d/Model3D';
 import Welcome from './Welcome';
 import HomeMenu, { CategorieIcon, MarqueChip } from './HomeMenu';
@@ -70,6 +78,7 @@ const STORAGE_KEY = 'cvc-cockpit-project-v1';
 const BOILER_MODULE_ID = 'chaudieres-atlantic';
 const RUBIS_MODULE_ID = 'rubis-atlantic';
 const RADIATEURS_MODULE_ID = 'radiateurs-finimetal';
+const VANNES_MODULE_ID = 'vannes-equipements';
 
 /** Radiateurs et robinetterie : lus dans Supabase seulement quand on en a besoin. */
 async function chargerRadiateurs(): Promise<CatalogueRadiateurs> {
@@ -108,20 +117,21 @@ type ProjectAnswers = {
   chaudiere: BoilerAnswers | null;
   rubis: RubisAnswers | null;
   radiateurs: ChoixRadiateur[];
+  vannes: ChoixVanne[];
   demande: DemandePrix;
 };
 
-const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateurs: [], demande: DEMANDE_VIDE };
+const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateurs: [], vannes: [], demande: DEMANDE_VIDE };
 
 type Persisted = { project: Project; answers: ProjectAnswers; cloudId: string | null };
 
-type View = 'home' | 'boiler' | 'rubis' | 'radiateurs' | 'listing';
+type View = 'home' | 'boiler' | 'rubis' | 'radiateurs' | 'vannes' | 'listing';
 
 /** Convertit les anciennes réponses (chaudière seule) vers la structure { chaudiere, rubis }. */
 function parseAnswers(raw: unknown): ProjectAnswers {
   if (!raw || typeof raw !== 'object') return REPONSES_VIDES;
   const obj = raw as Record<string, unknown>;
-  if ('chaudiere' in obj || 'rubis' in obj || 'radiateurs' in obj) {
+  if ('chaudiere' in obj || 'rubis' in obj || 'radiateurs' in obj || 'vannes' in obj) {
     const ch = obj.chaudiere;
     const rb = obj.rubis;
     return {
@@ -131,6 +141,7 @@ function parseAnswers(raw: unknown): ProjectAnswers {
           : null,
       rubis: rb && typeof rb === 'object' ? (rb as RubisAnswers) : null,
       radiateurs: Array.isArray(obj.radiateurs) ? (obj.radiateurs as ChoixRadiateur[]) : [],
+      vannes: Array.isArray(obj.vannes) ? (obj.vannes as ChoixVanne[]) : [],
       demande: { ...DEMANDE_VIDE, ...(obj.demande as Partial<DemandePrix> | undefined) },
     };
   }
@@ -176,6 +187,7 @@ type PackGroupKey =
   | 'ballon'
   | 'radiateur'
   | 'robinetterie'
+  | 'vannes'
   | 'raccord'
   | 'libre';
 
@@ -189,6 +201,7 @@ const PACK_GROUPS: { key: PackGroupKey; label: string }[] = [
   { key: 'ballon', label: 'Ballon ECS' },
   { key: 'radiateur', label: 'Radiateurs' },
   { key: 'robinetterie', label: 'Robinetterie de radiateur' },
+  { key: 'vannes', label: 'Vannes et équipements' },
   { key: 'raccord', label: 'Raccords et bouchons' },
   { key: 'libre', label: 'Lignes libres' },
 ];
@@ -196,6 +209,7 @@ const PACK_GROUPS: { key: PackGroupKey; label: string }[] = [
 function packGroupOf(line: BomLine, catalog: Catalog | null): PackGroupKey {
   if (line.manual || 'manual' in line.origin) return 'libre';
   if (line.origin.moduleId === RADIATEURS_MODULE_ID) return groupeRadiateur(line.productId);
+  if (line.origin.moduleId === VANNES_MODULE_ID) return 'vannes';
   const cat = line.productId ? catalog?.getProduct(line.productId)?.category : undefined;
   switch (cat) {
     case 'chaudiere':
@@ -318,6 +332,19 @@ export default function App() {
     }));
   }, [answers.radiateurs, radCat]);
 
+  // Module vannes et équipements : données locales, ne modifie que ses propres lignes.
+  useEffect(() => {
+    const generated = genererVannes(answers.vannes);
+    setProject((p) => ({
+      ...p,
+      lines: mergeGenerated(p.lines, generated, produitVanne, {
+        moduleId: VANNES_MODULE_ID,
+        moduleLabel: 'Vannes et équipements',
+        configLabel: configLabelVannes(answers.vannes),
+      }),
+    }));
+  }, [answers.vannes]);
+
   useEffect(() => {
     void currentSession().then((s) => setUserEmail(s?.user.email ?? null));
     const unsubscribe = onAuthChange((s) => {
@@ -340,6 +367,7 @@ export default function App() {
       out.push(...generateRubisWarnings(normalizeRubisAnswers(answers.rubis, catalog)));
     }
     if (radCat) out.push(...alertesRadiateurs(answers.radiateurs, radCat));
+    out.push(...alertesVannes(answers.vannes));
     return out;
   }, [answers, catalog, radCat]);
 
@@ -469,6 +497,7 @@ export default function App() {
           chaudiere: answers.chaudiere,
           rubis: answers.rubis,
           radiateurs: answers.radiateurs,
+          vannes: answers.vannes,
           demande: answers.demande,
         },
         lines: project.lines,
@@ -871,6 +900,16 @@ export default function App() {
         </button>
         <button
           type="button"
+          className={`nav-item ${view === 'vannes' ? 'nav-active' : ''}`}
+          onClick={() => {
+            setNavOpen(false);
+            setView('vannes');
+          }}
+        >
+          Vannes et équipements
+        </button>
+        <button
+          type="button"
           className={`nav-item ${view === 'listing' ? 'nav-active' : ''}`}
           onClick={goPack}
         >
@@ -1106,6 +1145,13 @@ export default function App() {
                 onDevis={goPack}
               />
             )
+          ) : view === 'vannes' ? (
+            <VannesConfigurator
+              liste={answers.vannes}
+              onChange={(vannes) => setAnswers((prev) => ({ ...prev, vannes }))}
+              onHome={() => setView('home')}
+              onDevis={goPack}
+            />
           ) : view === 'listing' ? (
             <div className={`config listing-page ${packPulse ? 'bom-pulse' : ''}`} id="pack-complet">
               <section className="card listing-head">
@@ -1136,7 +1182,7 @@ export default function App() {
                       if (project.lines.length === 0) return;
                       if (window.confirm('Vider le pack ? Toutes les lignes seront effacées.')) {
                         setProject((p) => ({ ...p, lines: [] }));
-                        setAnswers((prev) => ({ ...prev, chaudiere: null, rubis: null, radiateurs: [] }));
+                        setAnswers((prev) => ({ ...prev, chaudiere: null, rubis: null, radiateurs: [], vannes: [] }));
                         setView('home');
                       }
                     }}
@@ -1229,6 +1275,8 @@ export default function App() {
               onRubis={openRubis}
               onRadiateurs={() => setView('radiateurs')}
               nbRadiateurs={answers.radiateurs.length}
+              onVannes={() => setView('vannes')}
+              nbVannes={answers.vannes.length}
             />
           )}
         </section>

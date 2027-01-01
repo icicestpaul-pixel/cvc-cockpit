@@ -2386,3 +2386,127 @@ body {
   border: none;
   background: #dde3ea;
 }
+
+/* ============================================================
+   Vannes et équipements : badge ACS, kit d'accessoires
+   ============================================================ */
+.van-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.van-acs {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 980px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0071e3 0%, #0a8a6a 60%, #16a34a 100%);
+  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.25);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.van-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.van-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.van-kit {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.van-kit li {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  font-size: 0.82rem;
+}
+
+.van-kit li + li {
+  border-top: 1px solid var(--line);
+}
+
+.van-kit-ref {
+  font-weight: 700;
+  color: var(--navy-2);
+  background: var(--accent-soft);
+  border-radius: 8px;
+  padding: 2px 8px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.van-kit-label {
+  color: #1e293b;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.van-kit-info {
+  display: inline-block;
+  margin-left: 6px;
+  color: #64748b;
+  font-weight: 700;
+  cursor: help;
+}
+
+.van-kit-qty {
+  font-family: ui-monospace, 'Cascadia Mono', 'Consolas', monospace;
+  font-weight: 700;
+  color: var(--navy);
+  white-space: nowrap;
+}
+
+.van-kit li.van-kit-zero {
+  background: #f8fafc;
+  color: var(--muted);
+}
+
+.van-kit li.van-kit-zero .van-kit-ref,
+.van-kit li.van-kit-zero .van-kit-qty {
+  background: transparent;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .van-kit li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .van-kit-ref {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
