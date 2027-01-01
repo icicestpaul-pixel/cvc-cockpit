@@ -59,7 +59,16 @@ export async function signUp(
   email: string,
   password: string,
 ): Promise<{ needsConfirmation: boolean }> {
-  const { data, error } = await requireClient().auth.signUp({ email, password });
+  // Le lien de confirmation renvoie vers l'adresse web de l'application.
+  // En mode bureau (file://), on laisse Supabase utiliser l'URL configurée.
+  const redirectTo = /^https?:/.test(window.location.protocol)
+    ? window.location.origin
+    : undefined;
+  const { data, error } = await requireClient().auth.signUp({
+    email,
+    password,
+    options: redirectTo ? { emailRedirectTo: redirectTo } : undefined,
+  });
   if (error) throw error;
   return { needsConfirmation: !data.session };
 }
