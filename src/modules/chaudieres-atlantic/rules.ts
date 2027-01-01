@@ -1,5 +1,14 @@
 import type { GeneratedLine } from '../../core/types';
 
+type VfGroup = '35-60' | '70-100' | '120' | '150';
+
+function varfreeGroup(kW: number): VfGroup {
+  if (kW <= 60) return '35-60';
+  if (kW <= 100) return '70-100';
+  if (kW === 120) return '120';
+  return '150';
+}
+
 export type Family = 'varmax' | 'varfree';
 export type Piquages = '2/3' | '4';
 export type Gas = '20' | '300';
@@ -38,21 +47,19 @@ export const DEFAULT_ANSWERS: BoilerAnswers = {
   neutralise: false,
 };
 
-/** Groupe de puissance Varfree Evo (sert à choisir les kits et packs hydrauliques). */
-export type VfGroup = '35-60' | '70-100' | '120' | '150';
-
-export function varfreeGroup(kW: number): VfGroup {
-  if (kW <= 60) return '35-60';
-  if (kW <= 100) return '70-100';
-  if (kW === 120) return '120';
-  return '150';
+/** Nombre maximum de circuits vanne 3 voies (tableau p. 179). */
+export function maxV3vCircuits(family: Family): number {
+  return family === 'varmax' ? 3 : 2;
 }
 
 /** Remet les réponses en cohérence quand un choix rend une option invalide. */
 export function normalizeAnswers(a: BoilerAnswers): BoilerAnswers {
   const next = { ...a };
   next.qty = Math.min(4, Math.max(1, Math.round(next.qty)));
-  next.v3vCircuits = Math.min(4, Math.max(0, Math.round(next.v3vCircuits)));
+  next.v3vCircuits = Math.min(
+    maxV3vCircuits(next.family),
+    Math.max(0, Math.round(next.v3vCircuits)),
+  );
 
   if (next.family === 'varfree') {
     next.piquages = '2/3';
@@ -92,10 +99,25 @@ export function configLabel(a: BoilerAnswers): string {
     : `Varfree Evo ${a.kW} kW`;
 }
 
+/** Avertissements techniques sans produit associé. */
+export function generateWarnings(a: BoilerAnswers): string[] {
+  const out: string[] = [];
+  if (a.neutralise && a.kW * a.qty > 1500) {
+    out.push(
+      `Neutralisation des condensats : puissance totale ${a.kW * a.qty} kW supérieure à 1 500 kW. Aucun kit Neutra ne couvre ce cas : à valider avec Atlantic.`,
+    );
+  }
+  if (a.family === 'varfree' && a.v3vCircuits > a.qty) {
+    out.push(
+      `Circuits vanne 3 voies : ${a.v3vCircuits} modules AGU 2.550 pour ${a.qty} chaudière(s), soit plus d’un par chaudière : à confirmer avec Atlantic.`,
+    );
+  }
+  return out;
+}
+
 /**
  * Règles de génération du module chaudières Atlantic.
- * Chaque ligne générée pointe vers une variante du catalogue (slug = identifiant stable).
- * La même logique est décrite dans la table Supabase « rules ».
+ * Chaque ligne générée pointe vers un produit du catalogue (référence sourcée).
  */
 export function generateBoilerLines(a: BoilerAnswers): GeneratedLine[] {
   const vm = a.family === 'varmax';
@@ -139,7 +161,10 @@ export function generateBoilerLines(a: BoilerAnswers): GeneratedLine[] {
         'Adaptation cheminée obligatoire pour un raccordement B23.',
       );
     } else if (flue === 'B23P') {
-      push(small ? 'vf-b23p-80' : 'vf-b23p-110', qty);
+      // p. 134 : le kit Ø110 exclut la Varfree Evo 150, qui utilise le kit Ø125.
+      if (small) push('vf-b23p-80', qty);
+      else if (kW === 150) push('vf-b23p-125', qty, 'Kit Ø125 obligatoire pour la Varfree Evo 150 en B23P.');
+      else push('vf-b23p-110', qty);
     } else if (flue === 'C13') {
       push(small ? 'vf-c13-80' : 'vf-c13-100', qty);
     } else if (flue === 'C33') {
@@ -167,28 +192,59 @@ export function generateBoilerLines(a: BoilerAnswers): GeneratedLine[] {
         );
       }
     }
+    // p. 133 : Varfree Evo seule en 300 mbar, kit régulateur gaz requis.
+    if (qty === 1 && gas === '300') {
+      push(
+        'reg-kit-reg300',
+        1,
+        'Kit régulateur gaz requis pour une installation en 300 mbar.',
+      );
+    }
   }
 
   // 4. Régulation
   if (a.outdoorSensor) push('reg-qac34', 1);
   if (a.v3vCircuits > 0) {
-    push(vm ? 'reg-avs75' : 'reg-agu2550', a.v3vCircuits, '1 module par circuit avec vanne 3 voies.');
+    if (vm) {
+      push('reg-avs75', a.v3vCircuits, '1 module par circuit avec vanne 3 voies.');
+    } else {
+      const moreThanOnePerBoiler = a.v3vCircuits > qty;
+      push(
+        'reg-agu2550',
+        a.v3vCircuits,
+        moreThanOnePerBoiler
+          ? 'Plus d’un AGU 2.550 par chaudière : à confirmer avec Atlantic.'
+          : '1 module par circuit avec vanne 3 voies.',
+      );
+    }
   }
   if (a.ecsSensor) push('reg-qaz36', 1);
 
   if (a.gtc === 'modbus') push('reg-navipass', qty, '1 passerelle par chaudière.');
-  if (a.gtc === 'lpb') push('reg-oci345', qty, '1 module par chaudière.');
 
-  if (qty >= 2) {
-    if (vm) {
+  if (vm) {
+    if (qty >= 2) {
+      // Cascade Varmax 2 : un seul OCI 345 par chaudière, quel que soit le mode GTC.
       push('reg-oci345', qty, '1 module de communication OCI 345 par chaudière en cascade.');
       push('reg-qad36', 1, 'Sonde de départ cascade.');
+    } else if (a.gtc === 'lpb') {
+      push('reg-oci345', qty, '1 module par chaudière.');
     }
-    // Varfree Evo : OCI 345 et QAD 36 sont inclus dans le pack cascade.
+  } else if (qty === 1 && a.gtc === 'lpb') {
+    push('reg-oci345', qty, '1 module par chaudière.');
   }
+  // Cascade Varfree Evo : OCI 345 et QAD 36 sont déjà inclus dans le pack cascade.
 
-  // 5. Condensats
-  if (a.neutralise) push('reg-neutra', 1);
+  // 5. Condensats — p. 157
+  if (a.neutralise) {
+    const totalKw = kW * qty;
+    if (totalKw <= 500) {
+      push('reg-neutra', 1, `Neutra N 70 : jusqu’à 500 kW (${totalKw} kW).`);
+    } else if (totalKw <= 1500) {
+      push('reg-neutra-210', 1, `Neutra N 210 : de 500 à 1 500 kW (${totalKw} kW).`);
+    }
+    // Au-delà de 1 500 kW : aucun produit, voir generateWarnings.
+  }
 
   return [...out.values()];
 }

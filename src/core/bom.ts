@@ -132,5 +132,5 @@ export function addManualLine(
 }
 
 export function emptyProject(): Project {
-  return { name: '', client: '', lines: [] };
+  return { name: '', client: '', lines: [], status: 'brouillon', discountPct: 0 };
 }

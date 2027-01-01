@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import {
   configLabel,
   flueOptions,
+  maxV3vCircuits,
   normalizeAnswers,
   type BoilerAnswers,
   type Family,
@@ -38,6 +39,8 @@ export default function Configurator({ catalog, answers, onChange, onReset }: Pr
   };
 
   const powers = catalog.powers(a.family);
+  const maxCircuits = maxV3vCircuits(a.family);
+  const totalKw = a.kW * a.qty;
 
   const refOf = (productId: string): string => {
     const ref = catalog.getProduct(productId)?.reference;
@@ -174,11 +177,6 @@ export default function Configurator({ catalog, answers, onChange, onReset }: Pr
                 Gaz naturel 300 mbar
               </button>
             </div>
-            {a.gas === '300' && a.family === 'varmax' && (
-              <p className="note">
-                Références 300 mbar : présentes au catalogue, correspondance de colonne à confirmer.
-              </p>
-            )}
           </Question>
 
           <Question title="Nombre de chaudières">
@@ -255,16 +253,21 @@ export default function Configurator({ catalog, answers, onChange, onReset }: Pr
               <button
                 type="button"
                 onClick={() => update({ v3vCircuits: a.v3vCircuits + 1 })}
-                disabled={a.v3vCircuits >= 4}
+                disabled={a.v3vCircuits >= maxCircuits}
               >
                 +
               </button>
             </div>
             <p className="note">
               {a.family === 'varmax'
-                ? `1 kit AVS 75 par circuit${refOf('reg-avs75')}.`
-                : `1 kit AGU 2.550 par circuit${refOf('reg-agu2550')}.`}
+                ? `1 kit AVS 75 par circuit${refOf('reg-avs75')}. Maximum ${maxCircuits} circuits par installation (p. 179).`
+                : `1 kit AGU 2.550 par circuit${refOf('reg-agu2550')}. Maximum ${maxCircuits} circuits par installation (p. 179).`}
             </p>
+            {a.family === 'varfree' && a.v3vCircuits > a.qty && (
+              <p className="note">
+                Plus d’un AGU 2.550 par chaudière : à confirmer avec Atlantic (p. 180).
+              </p>
+            )}
           </Question>
 
           <Toggle
@@ -314,7 +317,13 @@ export default function Configurator({ catalog, answers, onChange, onReset }: Pr
 
           <Toggle
             label="Neutralisation des condensats"
-            hint={`Neutra N 70, sans pompe de relevage${refOf('reg-neutra')}.`}
+            hint={
+              totalKw > 1500
+                ? `Puissance totale ${totalKw} kW : au-delà de 1 500 kW, aucun kit Neutra ne couvre ce cas. À valider avec Atlantic.`
+                : totalKw > 500
+                  ? `Neutra N 210, sans pompe de relevage${refOf('reg-neutra-210')} (${totalKw} kW, jusqu’à 1 500 kW).`
+                  : `Neutra N 70, sans pompe de relevage${refOf('reg-neutra')} (${totalKw} kW, jusqu’à 500 kW).`
+            }
             checked={a.neutralise}
             onChange={(v) => update({ neutralise: v })}
           />

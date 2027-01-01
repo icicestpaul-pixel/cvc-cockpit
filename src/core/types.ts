@@ -23,6 +23,7 @@ export type Product = {
   characteristics?: string;
   status: ProductStatus;
   source: SourceRef;
+  priceHt?: number | null;
 };
 
 export type LineOrigin =
@@ -48,10 +49,14 @@ export type BomLine = {
   obsolete?: boolean;
 };
 
+export type ProjectStatus = 'brouillon' | 'envoye' | 'accepte' | 'refuse';
+
 export type Project = {
   name: string;
   client: string;
   lines: BomLine[];
+  status: ProjectStatus;
+  discountPct: number;
 };
 
 export type GeneratedLine = {

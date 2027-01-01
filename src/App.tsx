@@ -8,7 +8,7 @@ import {
   setQty,
   toggleRemoved,
 } from './core/bom';
-import type { BomLine, Project } from './core/types';
+import type { BomLine, Project, ProjectStatus } from './core/types';
 import {
   cloudDelete,
   cloudEnabled,
@@ -16,10 +16,12 @@ import {
   cloudSave,
   currentSession,
   onAuthChange,
+  searchTariffItems,
   signIn,
   signOut,
   signUp,
   type CloudProject,
+  type TariffSearchItem,
 } from './core/supabase';
 import Configurator from './modules/chaudieres-atlantic/Configurator';
 import { loadCatalog, type Catalog } from './modules/chaudieres-atlantic/catalogDb';
@@ -27,12 +29,29 @@ import {
   DEFAULT_ANSWERS,
   configLabel,
   generateBoilerLines,
+  generateWarnings,
   normalizeAnswers,
   type BoilerAnswers,
 } from './modules/chaudieres-atlantic/rules';
 
 const STORAGE_KEY = 'cvc-cockpit-project-v1';
 const MODULE_ID = 'chaudieres-atlantic';
+
+const STATUS_LABELS: Record<ProjectStatus, string> = {
+  brouillon: 'Brouillon',
+  envoye: 'Envoyé',
+  accepte: 'Accepté',
+  refuse: 'Refusé',
+};
+
+const EURO = new Intl.NumberFormat('fr-FR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function formatEuro(n: number): string {
+  return `${EURO.format(n)} € HT`;
+}
 
 type Persisted = { project: Project; answers: BoilerAnswers; cloudId: string | null };
 
@@ -127,6 +146,35 @@ export default function App() {
     .filter((l) => !l.removed)
     .reduce((sum, l) => sum + l.qty, 0);
 
+  const warnings = useMemo(() => generateWarnings(normalizeAnswers(answers)), [answers]);
+
+  const priced = useMemo(() => {
+    const unitPrice = (line: BomLine): number | null => {
+      if (!catalog) return null;
+      const fromTariff = catalog.priceFor(line.reference);
+      if (fromTariff != null) return fromTariff;
+      if (line.productId) {
+        const fromProduct = catalog.getProduct(line.productId)?.priceHt;
+        if (fromProduct != null) return fromProduct;
+      }
+      return null;
+    };
+    const rows = new Map<string, { unit: number | null; total: number | null }>();
+    let totalList = 0;
+    let missing = 0;
+    for (const l of project.lines) {
+      const unit = unitPrice(l);
+      rows.set(l.key, { unit, total: unit == null ? null : unit * l.qty });
+      if (!l.removed) {
+        if (unit == null) missing++;
+        else totalList += unit * l.qty;
+      }
+    }
+    const discount = Math.min(100, Math.max(0, Number(project.discountPct) || 0));
+    const totalNet = Math.round((totalList * (1 - discount / 100) + Number.EPSILON) * 100) / 100;
+    return { rows, totalList, missing, discount, totalNet };
+  }, [project.lines, project.discountPct, catalog]);
+
   function openAuth(mode: 'signin' | 'signup' = 'signin'): void {
     setAuthMode(mode);
     setAuthError(null);
@@ -200,6 +248,8 @@ export default function App() {
         client: project.client.trim(),
         answers,
         lines: project.lines,
+        status: project.status,
+        discount_pct: priced.discount,
       });
       setCloudId(saved.id);
       setCloudMsg('Projet enregistré dans Supabase.');
@@ -244,7 +294,13 @@ export default function App() {
   }
 
   function loadCloud(p: CloudProject): void {
-    setProject({ name: p.name, client: p.client, lines: p.lines ?? [] });
+    setProject({
+      name: p.name,
+      client: p.client,
+      lines: p.lines ?? [],
+      status: p.status && p.status in STATUS_LABELS ? p.status : 'brouillon',
+      discountPct: Math.min(100, Math.max(0, Number(p.discount_pct) || 0)),
+    });
     setAnswers(
       normalizeAnswers({
         ...DEFAULT_ANSWERS,
@@ -278,6 +334,38 @@ export default function App() {
             placeholder="Client"
             value={project.client}
             onChange={(e) => setProject((p) => ({ ...p, client: e.target.value }))}
+          />
+          <select
+            aria-label="Statut du projet"
+            title="Statut du projet"
+            value={project.status}
+            onChange={(e) =>
+              setProject((p) => ({ ...p, status: e.target.value as ProjectStatus }))
+            }
+          >
+            {(Object.keys(STATUS_LABELS) as ProjectStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            className="discount-input"
+            min={0}
+            max={100}
+            step={0.5}
+            placeholder="Remise %"
+            title="Remise en %"
+            aria-label="Remise en %"
+            value={project.discountPct}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setProject((p) => ({
+                ...p,
+                discountPct: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0,
+              }));
+            }}
           />
         </div>
         <div className="cloud-actions">
@@ -481,6 +569,12 @@ export default function App() {
             </button>
           </div>
 
+          {warnings.map((w) => (
+            <div className="bom-warning" key={w}>
+              {w}
+            </div>
+          ))}
+
           {visible.length === 0 && (
             <p className="bom-empty">
               La liste se remplit automatiquement selon tes choix. Tu peux aussi ajouter une ligne
@@ -489,20 +583,46 @@ export default function App() {
           )}
 
           <ul className="bom-list">
-            {visible.map((line) => (
-              <BomRow
-                key={line.key}
-                line={line}
-                onQty={(q) => setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))}
-                onToggle={() =>
-                  setProject((p) => ({ ...p, lines: toggleRemoved(p.lines, line.key) }))
-                }
-                onDelete={() =>
-                  setProject((p) => ({ ...p, lines: removeManualLine(p.lines, line.key) }))
-                }
-              />
-            ))}
+            {visible.map((line) => {
+              const price = priced.rows.get(line.key);
+              return (
+                <BomRow
+                  key={line.key}
+                  line={line}
+                  unitPrice={price?.unit ?? null}
+                  totalPrice={price?.total ?? null}
+                  onQty={(q) => setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))}
+                  onToggle={() =>
+                    setProject((p) => ({ ...p, lines: toggleRemoved(p.lines, line.key) }))
+                  }
+                  onDelete={() =>
+                    setProject((p) => ({ ...p, lines: removeManualLine(p.lines, line.key) }))
+                  }
+                />
+              );
+            })}
           </ul>
+
+          <div className="bom-totals">
+            <div className="bom-total-row">
+              <span>Total catalogue HT</span>
+              <strong>{formatEuro(priced.totalList)}</strong>
+            </div>
+            <div className="bom-total-row">
+              <span>Remise</span>
+              <span>{priced.discount} %</span>
+            </div>
+            <div className="bom-total-row bom-total-net">
+              <span>Total net HT</span>
+              <strong>{formatEuro(priced.totalNet)}</strong>
+            </div>
+            {priced.missing > 0 && (
+              <div className="bom-missing">
+                {priced.missing} ligne(s) non chiffrée(s) : prix à demander
+              </div>
+            )}
+            <p className="bom-mention">Hors éco-participation et écocontribution PMCB</p>
+          </div>
 
           <ManualAdd
             onAdd={(input) => setProject((p) => ({ ...p, lines: addManualLine(p.lines, input) }))}
@@ -515,11 +635,15 @@ export default function App() {
 
 function BomRow({
   line,
+  unitPrice,
+  totalPrice,
   onQty,
   onToggle,
   onDelete,
 }: {
   line: BomLine;
+  unitPrice: number | null;
+  totalPrice: number | null;
   onQty: (q: number) => void;
   onToggle: () => void;
   onDelete: () => void;
@@ -569,6 +693,16 @@ function BomRow({
           />
           <span>{line.unit}</span>
         </div>
+        <div className="bom-price">
+          {unitPrice == null ? (
+            <span className="price-missing">prix à demander</span>
+          ) : (
+            <>
+              <span className="price-unit">{formatEuro(unitPrice)} / {line.unit}</span>
+              <strong>{formatEuro(totalPrice ?? 0)}</strong>
+            </>
+          )}
+        </div>
         {line.manual ? (
           <button type="button" className="link-btn" onClick={onDelete}>
             Supprimer
@@ -591,6 +725,49 @@ function ManualAdd({
   const [designation, setDesignation] = useState('');
   const [reference, setReference] = useState('');
   const [qty, setQty] = useState('1');
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<TariffSearchItem[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2 || !cloudEnabled) {
+      setResults([]);
+      setSearchError(null);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      searchTariffItems(term)
+        .then((rows) => {
+          if (cancelled) return;
+          setResults(rows);
+          setSearchError(null);
+        })
+        .catch((e) => {
+          if (cancelled) return;
+          setResults([]);
+          setSearchError(e instanceof Error ? e.message : String(e));
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  const pick = (item: TariffSearchItem): void => {
+    setDesignation(item.label ?? item.reference);
+    setReference(item.reference);
+    setQuery('');
+    setResults([]);
+  };
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
@@ -609,6 +786,29 @@ function ManualAdd({
   return (
     <form className="manual" onSubmit={submit}>
       <div className="manual-title">Ajouter une ligne libre</div>
+      <input
+        placeholder="Rechercher dans le tarif (référence ou libellé)"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {searching && <p className="hint">Recherche…</p>}
+      {searchError && <p className="cloud-error">Recherche impossible : {searchError}</p>}
+      {results.length > 0 && (
+        <ul className="tariff-results">
+          {results.map((r) => (
+            <li key={r.reference}>
+              <button type="button" onClick={() => pick(r)}>
+                <span className="tariff-ref mono">Réf. {r.reference}</span>
+                <span className="tariff-label">{r.label ?? '—'}</span>
+                {r.priceHt != null && <strong>{formatEuro(r.priceHt)}</strong>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {query.trim().length >= 2 && !searching && results.length === 0 && !searchError && cloudEnabled && (
+        <p className="hint">Aucun résultat dans le tarif.</p>
+      )}
       <input
         placeholder="Désignation"
         value={designation}
