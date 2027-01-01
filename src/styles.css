@@ -1025,3 +1025,67 @@ input {
   font-size: 0.74rem;
   color: var(--navy);
 }
+
+/* Accueil par catégories, module Rubis et pack groupé */
+.rubis-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu-card {
+  cursor: pointer;
+}
+
+.menu-card-static {
+  cursor: default;
+}
+
+.menu-card .pack-tag {
+  margin-top: 4px;
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--ok);
+  background: #dcfce7;
+  border-radius: 99px;
+  padding: 2px 8px;
+}
+
+.menu-card .btn {
+  margin-top: 4px;
+}
+
+.rubis-input {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 9px;
+  font-size: 0.82rem;
+  background: #fff;
+  max-width: 260px;
+}
+
+.rubis-grid .power span.mono {
+  font-size: 0.68rem;
+}
+
+.bom-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pack-group-title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #475569;
+  background: #eef2f7;
+  padding: 5px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pack-group .bom-list {
+  overflow-y: visible;
+}

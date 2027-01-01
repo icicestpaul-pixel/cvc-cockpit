@@ -18,6 +18,10 @@ type Props = {
   answers: BoilerAnswers;
   onChange: (next: BoilerAnswers) => void;
   onReset: () => void;
+  onHome: () => void;
+  rubisInPack: boolean;
+  onAddRubis: () => void;
+  onRemoveRubis: () => void;
 };
 
 const STEPS = ['Gamme', 'Modèle', 'Installation', 'Régulation & options'] as const;
@@ -30,7 +34,16 @@ const FLUE_HINTS: Record<Flue, string> = {
   C53: 'Ventouse à conduits dissociés (air et fumées séparés).',
 };
 
-export default function Configurator({ catalog, answers, onChange, onReset }: Props) {
+export default function Configurator({
+  catalog,
+  answers,
+  onChange,
+  onReset,
+  onHome,
+  rubisInPack,
+  onAddRubis,
+  onRemoveRubis,
+}: Props) {
   const [step, setStep] = useState(0);
   const a = answers;
 
@@ -61,6 +74,15 @@ export default function Configurator({ catalog, answers, onChange, onReset }: Pr
 
   return (
     <div className="config">
+      <div className="rubis-top">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onHome}>
+          ← Accueil
+        </button>
+        <span className="hint">
+          {a.family === 'varmax' ? 'Varmax 2 — chaudière sol' : 'Varfree Evo — chaudière murale'}
+        </span>
+      </div>
+
       <div className="stepper">
         {STEPS.map((label, i) => (
           <button
@@ -327,6 +349,26 @@ export default function Configurator({ catalog, answers, onChange, onReset }: Pr
             checked={a.neutralise}
             onChange={(v) => update({ neutralise: v })}
           />
+
+          <div className="question">
+            <div className="question-title">Production d’eau chaude sanitaire</div>
+            {rubisInPack ? (
+              <>
+                <p className="note">Rubis Evo est dans le pack.</p>
+                <div>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={onRemoveRubis}>
+                    Retirer du pack
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div>
+                <button type="button" className="btn btn-primary btn-sm" onClick={onAddRubis}>
+                  Ajouter une production d’ECS Rubis Evo
+                </button>
+              </div>
+            )}
+          </div>
         </section>
       )}
 

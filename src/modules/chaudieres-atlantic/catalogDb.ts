@@ -1,6 +1,8 @@
 import type { Product, ProductKind, ProductStatus, SourceRef } from '../../core/types';
 import { cloud, cloudEnabled } from '../../core/supabase';
 import { OFFLINE_PRODUCTS } from './catalog';
+import { offlineBallons, offlineRubisProducts, offlineRubisVariants } from '../rubis-atlantic/offlineData';
+import type { BallonAttributes, BallonVariant, RubisAttributes, RubisVariant } from '../rubis-atlantic/types';
 
 /** Famille du configurateur → slug de product_families */
 const FAMILY_SLUG: Record<'varmax' | 'varfree', string> = {
@@ -12,6 +14,8 @@ export type CatalogFamily = {
   slug: string;
   name: string;
   description: string | null;
+  menu: string | null;
+  menuOrder: number;
 };
 
 export type Catalog = {
@@ -26,6 +30,8 @@ export type Catalog = {
     gas?: '20' | '300',
   ) => string | undefined;
   priceFor: (reference: string) => number | null;
+  rubis: RubisVariant[];
+  ballons: BallonVariant[];
   fromCloud: boolean;
 };
 
@@ -51,7 +57,14 @@ type ProductRow = {
   product_variants: VariantRow[] | null;
 };
 
-type FamilyRow = { id: string; slug: string; name: string; description: string | null };
+type FamilyRow = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  menu: string | null;
+  menu_order: number | null;
+};
 type DocumentRow = { id: string; title: string; reference: string | null };
 type TariffDocRow = { id: string; title: string; published_on: string | null };
 type TariffItemRow = { reference_key: string | null; price_ht: number | null };
@@ -102,11 +115,31 @@ function boilerInfo(code: string, attributes: Record<string, unknown> | null): B
   return null;
 }
 
+/** Le type ProductKind garde « equipement » pour chaudiere, ecs et ballon. */
+function kindFromCategory(category: string): ProductKind {
+  if (category === 'chaudiere' || category === 'ecs' || category === 'ballon') return 'equipement';
+  return category as ProductKind;
+}
+
+function isRubisAttributes(a: Record<string, unknown>): a is Record<string, unknown> & RubisAttributes {
+  return (
+    (a.type === 'i' || a.type === 'si') &&
+    typeof a.modele === 'string' &&
+    typeof a.kw_80 === 'number'
+  );
+}
+
+function isBallonAttributes(a: Record<string, unknown>): a is Record<string, unknown> & BallonAttributes {
+  return typeof a.gamme === 'string' && typeof a.litres === 'number' && typeof a.ouverture === 'string';
+}
+
 function makeCatalog(
   products: Product[],
   families: CatalogFamily[],
   boilerIndex: (BoilerInfo & { reference: string })[],
   prices: Map<string, number | null>,
+  rubis: RubisVariant[],
+  ballons: BallonVariant[],
   fromCloud: boolean,
 ): Catalog {
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -133,24 +166,54 @@ function makeCatalog(
       );
       return hit?.reference;
     },
+    rubis,
+    ballons,
   };
 }
 
-/** Catalogue de secours hors ligne (catalog.ts). */
+/** Catalogue de secours hors ligne (catalog.ts + Rubis, ballons et kits). */
 export function offlineCatalog(): Catalog {
+  const all = [...OFFLINE_PRODUCTS, ...offlineRubisProducts()];
   const boilerIndex: (BoilerInfo & { reference: string })[] = [];
   for (const p of OFFLINE_PRODUCTS) {
     const info = boilerInfo(p.id, null);
     if (info) boilerIndex.push({ ...info, reference: p.reference });
   }
+  const withCategory = all.map((p) => ({
+    ...p,
+    category:
+      p.category ??
+      (p.kind === 'equipement' ? 'chaudiere' : p.kind),
+  }));
   return makeCatalog(
-    OFFLINE_PRODUCTS.map((p) => ({ ...p, priceHt: null })),
+    withCategory,
     [
-      { slug: 'varmax-2', name: 'Varmax 2', description: '120 à 600 kW • 12 modèles • Navistem B4000' },
-      { slug: 'varfree-evo', name: 'Varfree Evo', description: '35 à 150 kW • 8 modèles • Navistem B3100' },
+      {
+        slug: 'varmax-2',
+        name: 'Varmax 2',
+        description: '120 à 600 kW • 12 modèles • Navistem B4000',
+        menu: 'chaudieres',
+        menuOrder: 1,
+      },
+      {
+        slug: 'varfree-evo',
+        name: 'Varfree Evo',
+        description: '35 à 150 kW • 8 modèles • Navistem B3100',
+        menu: 'chaudieres',
+        menuOrder: 2,
+      },
+      {
+        slug: 'rubis-evo',
+        name: 'Rubis Evo',
+        description: '33 à 1 108 kW • producteur d’ECS • Navistem W3100',
+        menu: 'chaudieres',
+        menuOrder: 3,
+      },
     ],
     boilerIndex,
     new Map(),
+    offlineRubisVariants(),
+    offlineBallons(),
     false,
   );
 }
@@ -167,7 +230,9 @@ export async function loadCatalog(): Promise<Catalog> {
           'name, kind, category, unit, characteristics, family_id, product_variants(code, slug, reference, label, attributes, status, notes, document_id, document_page)',
         )
         .eq('active', true),
-      cloud.from('product_families').select('id, slug, name, description'),
+      cloud
+        .from('product_families')
+        .select('id, slug, name, description, menu, menu_order'),
       cloud.from('documents').select('id, title, reference'),
     ]);
     if (productsRes.error) throw productsRes.error;
@@ -204,10 +269,11 @@ export async function loadCatalog(): Promise<Catalog> {
 
     const products: Product[] = [];
     const boilerIndex: (BoilerInfo & { reference: string })[] = [];
+    const rubis: RubisVariant[] = [];
+    const ballons: BallonVariant[] = [];
 
     for (const row of productRows) {
-      const kind: ProductKind =
-        row.category === 'chaudiere' ? 'equipement' : (row.category as ProductKind);
+      const kind = kindFromCategory(row.category);
       const text = characteristicText(row.characteristics);
 
       for (const v of row.product_variants ?? []) {
@@ -222,12 +288,14 @@ export async function loadCatalog(): Promise<Catalog> {
           note: v.notes ?? undefined,
         };
         const priceHt = prices.get(digits(v.reference)) ?? null;
+        const designation = v.label ?? row.name;
         products.push({
           id,
           manufacturer: 'Atlantic',
-          designation: v.label ?? row.name,
+          designation,
           reference: v.reference,
           kind,
+          category: row.category,
           unit: row.unit || 'U',
           characteristics: text,
           status: v.status,
@@ -237,6 +305,40 @@ export async function loadCatalog(): Promise<Catalog> {
 
         const info = boilerInfo(id, v.attributes);
         if (info) boilerIndex.push({ ...info, reference: v.reference });
+
+        if (row.category === 'ecs' && v.attributes && isRubisAttributes(v.attributes)) {
+          rubis.push({
+            code: id,
+            reference: v.reference,
+            designation,
+            attributes: {
+              type: v.attributes.type,
+              modele: v.attributes.modele,
+              serie: String(v.attributes.serie ?? ''),
+              kw_80: Number(v.attributes.kw_80),
+              kw_70: Number(v.attributes.kw_70),
+              kw_65: Number(v.attributes.kw_65),
+              m3h_80: Number(v.attributes.m3h_80),
+              m3h_70: Number(v.attributes.m3h_70),
+              m3h_65: Number(v.attributes.m3h_65),
+              circulateurs_primaires: Number(v.attributes.circulateurs_primaires),
+              circulateurs_secondaires: Number(v.attributes.circulateurs_secondaires),
+            },
+          });
+        }
+        if (row.category === 'ballon' && v.attributes && isBallonAttributes(v.attributes)) {
+          ballons.push({
+            code: id,
+            reference: v.reference,
+            designation,
+            attributes: {
+              gamme: v.attributes.gamme,
+              litres: Number(v.attributes.litres),
+              ouverture: v.attributes.ouverture as BallonAttributes['ouverture'],
+              jaquette: v.attributes.jaquette as BallonAttributes['jaquette'],
+            },
+          });
+        }
       }
     }
 
@@ -244,13 +346,21 @@ export async function loadCatalog(): Promise<Catalog> {
 
     return makeCatalog(
       products,
-      familyRows.map((f) => ({ slug: f.slug, name: f.name, description: f.description })),
+      familyRows.map((f) => ({
+        slug: f.slug,
+        name: f.name,
+        description: f.description,
+        menu: f.menu,
+        menuOrder: f.menu_order ?? 100,
+      })),
       boilerIndex,
       prices,
+      rubis,
+      ballons,
       true,
     );
   } catch {
-    // Supabase indisponible : on garde catalog.ts comme secours hors ligne.
+    // Supabase indisponible : on garde le catalogue hors ligne.
     return offlineCatalog();
   }
 }

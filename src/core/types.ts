@@ -19,6 +19,7 @@ export type Product = {
   designation: string;
   reference: string;
   kind: ProductKind;
+  category?: string;
   unit: string;
   characteristics?: string;
   status: ProductStatus;
