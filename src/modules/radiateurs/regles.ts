@@ -192,6 +192,12 @@ export type Taille = {
   profondeur?: number;
   /** Nombre de tubes lu dans le catalogue (Chorus Décli’c). */
   tubes?: number;
+  /** Énergie lue dans le catalogue : eau chaude, électrique ou mixte. */
+  energie?: string;
+  /** Présence d'un soufflant Speed’Air. */
+  soufflant?: boolean;
+  /** Type de raccordement lu dans le catalogue (lateral, central_50…). */
+  raccordement?: string;
 };
 export type Modele = { nom: string; gamme: Gamme; c: Raccordement[]; aVerifier: boolean; tailles: Taille[]; tubes?: number };
 
@@ -222,8 +228,16 @@ function caracteristiques3D(m: Modele, k: Taille): { forme: 'panneau' | 'lamella
 
 export function modele3DRadiateur(m: Modele, k: Taille): {
   type: 'radiateur'; largeur: number; hauteur: number; profondeur: number; forme: 'panneau' | 'lamella' | 'vert' | 'deco' | 'sdb'; elements?: number; typePanneau?: string; titre: string;
+  nom: string; energie?: string; soufflant?: boolean; raccordement?: string;
 } {
-  return { type: 'radiateur', ...caracteristiques3D(m, k), titre: `${m.nom} — ${k.h} x ${k.l} mm` };
+  return {
+    type: 'radiateur', ...caracteristiques3D(m, k),
+    titre: `${m.nom} — ${k.h} x ${k.l} mm`,
+    nom: m.nom,
+    energie: k.energie,
+    soufflant: k.soufflant,
+    raccordement: k.raccordement,
+  };
 }
 export type CatalogueRadiateurs = {
   modeles: Modele[];
@@ -293,6 +307,9 @@ export function construireCatalogue(
       p55: num('w_55_45_20') || num('w_dt30'), p45: num('w_45_35_20'), n: num('pente_n'), elec: num('w_electrique'), ok: r.status !== 'to_confirm',
       profondeur: num('epaisseur') || num('profondeur') || undefined,
       tubes: num('tubes') || undefined,
+      energie: String(a.energie ?? '') || undefined,
+      soufflant: Boolean(a.soufflant) || undefined,
+      raccordement: rac || undefined,
     };
     m.tailles.push(k);
     tailles.set(k.code, { k, m });
