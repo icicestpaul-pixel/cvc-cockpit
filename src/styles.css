@@ -2364,3 +2364,25 @@ body {
     transition: none;
   }
 }
+
+/* Légende des modules affichés dans la vue 3D */
+.model3d-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.model3d-chip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #0062c4;
+  background: rgba(0, 113, 227, 0.09);
+  border-radius: 980px;
+  padding: 4px 11px;
+}
+
+.modal-3d .model3d-canvas {
+  border-radius: 20px;
+  border: none;
+  background: #dde3ea;
+}

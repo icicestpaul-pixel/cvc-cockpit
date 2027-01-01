@@ -651,7 +651,20 @@ export default function App() {
         {f.description && <span className="choice-meta">{f.description}</span>}
         {boilerFamily && (
           <Bouton3D
-            modele={{ type: boilerFamily === 'varmax' ? 'varmax' : 'varfree', titre: `${f.name} — vue 3D` }}
+            modele={{
+              type: boilerFamily === 'varmax' ? 'varmax' : 'varfree',
+              titre: `${f.name} — vue 3D`,
+              options: active && answers.chaudiere
+                ? {
+                    qty: answers.chaudiere.qty,
+                    hydraulicKit: answers.chaudiere.hydraulicKit,
+                    flue: answers.chaudiere.flue,
+                    isolation: answers.chaudiere.isolation,
+                    neutralise: answers.chaudiere.neutralise,
+                    v3vCircuits: answers.chaudiere.v3vCircuits,
+                  }
+                : { qty: 1, hydraulicKit: true, flue: 'B23' },
+            }}
             label="Vue 3D"
             className="btn btn-ghost btn-sm menu-3d"
           />
