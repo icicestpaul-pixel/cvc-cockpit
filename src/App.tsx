@@ -984,69 +984,73 @@ export default function App() {
             </div>
           </div>
 
-          {copyMsg && <div className="bom-warning">{copyMsg}</div>}
+          <div className="bom-scroll">
+            {copyMsg && <div className="bom-warning">{copyMsg}</div>}
 
-          {warnings.map((w) => (
-            <div className="bom-warning" key={w}>
-              {w}
-            </div>
-          ))}
-
-          {visible.length === 0 && (
-            <p className="bom-empty">
-              Le pack se remplit automatiquement selon tes choix. Tu peux aussi ajouter une ligne
-              libre en bas.
-            </p>
-          )}
-
-          {packGroups.map((group) => (
-            <div className="pack-group" key={group.key}>
-              <div className="pack-group-title">{group.label}</div>
-              <ul className="bom-list">
-                {group.lines.map((line) => {
-                  const price = priced.rows.get(line.key);
-                  return (
-                    <BomRow
-                      key={line.key}
-                      line={line}
-                      unitPrice={price?.unit ?? null}
-                      totalPrice={price?.total ?? null}
-                      onQty={(q) => setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))}
-                      onToggle={() =>
-                        setProject((p) => ({ ...p, lines: toggleRemoved(p.lines, line.key) }))
-                      }
-                      onDelete={() =>
-                        setProject((p) => ({ ...p, lines: removeManualLine(p.lines, line.key) }))
-                      }
-                    />
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-
-          {AFFICHER_PRIX && (
-            <div className="bom-totals">
-              <div className="bom-total-row">
-                <span>Total catalogue HT</span>
-                <strong>{formatEuro(priced.totalList)}</strong>
+            {warnings.map((w) => (
+              <div className="bom-warning" key={w}>
+                {w}
               </div>
-              <div className="bom-total-row">
-                <span>Remise</span>
-                <span>{priced.discount} %</span>
+            ))}
+
+            {visible.length === 0 && (
+              <p className="bom-empty">
+                Le pack se remplit automatiquement selon tes choix. Tu peux aussi ajouter une ligne
+                libre en bas.
+              </p>
+            )}
+
+            {packGroups.map((group) => (
+              <div className="pack-group" key={group.key}>
+                <div className="pack-group-title">{group.label}</div>
+                <ul className="bom-list">
+                  {group.lines.map((line) => {
+                    const price = priced.rows.get(line.key);
+                    return (
+                      <BomRow
+                        key={line.key}
+                        line={line}
+                        unitPrice={price?.unit ?? null}
+                        totalPrice={price?.total ?? null}
+                        onQty={(q) =>
+                          setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))
+                        }
+                        onToggle={() =>
+                          setProject((p) => ({ ...p, lines: toggleRemoved(p.lines, line.key) }))
+                        }
+                        onDelete={() =>
+                          setProject((p) => ({ ...p, lines: removeManualLine(p.lines, line.key) }))
+                        }
+                      />
+                    );
+                  })}
+                </ul>
               </div>
-              <div className="bom-total-row bom-total-net">
-                <span>Total net HT</span>
-                <strong>{formatEuro(priced.totalNet)}</strong>
-              </div>
-              {priced.missing > 0 && (
-                <div className="bom-missing">
-                  {priced.missing} ligne(s) non chiffrée(s) : prix à demander
+            ))}
+
+            {AFFICHER_PRIX && (
+              <div className="bom-totals">
+                <div className="bom-total-row">
+                  <span>Total catalogue HT</span>
+                  <strong>{formatEuro(priced.totalList)}</strong>
                 </div>
-              )}
-              <p className="bom-mention">Hors éco-participation et écocontribution PMCB</p>
-            </div>
-          )}
+                <div className="bom-total-row">
+                  <span>Remise</span>
+                  <span>{priced.discount} %</span>
+                </div>
+                <div className="bom-total-row bom-total-net">
+                  <span>Total net HT</span>
+                  <strong>{formatEuro(priced.totalNet)}</strong>
+                </div>
+                {priced.missing > 0 && (
+                  <div className="bom-missing">
+                    {priced.missing} ligne(s) non chiffrée(s) : prix à demander
+                  </div>
+                )}
+                <p className="bom-mention">Hors éco-participation et écocontribution PMCB</p>
+              </div>
+            )}
+          </div>
 
           <ManualAdd
             onAdd={(input) => setProject((p) => ({ ...p, lines: addManualLine(p.lines, input) }))}
