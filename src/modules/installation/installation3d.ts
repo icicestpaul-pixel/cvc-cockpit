@@ -489,9 +489,9 @@ export function creerVue(hote: HTMLElement, { choisir }: { choisir: (o: Objet | 
   }
   const cadre = (g: T.Object3D, couleur: number): T.BoxHelper => { const b = new T.BoxHelper(g, couleur); (b.material as T.Material).depthTest = false; b.renderOrder = 9; return b; };
   function encadrer(ligne: string, couleur: number): void {
-    for (const g of objets.children) if (g.userData.ligne === ligne && !g.userData.part) cadres.add(cadre(g, couleur));
+    for (const g of objets.children) if (g.userData.ligne === ligne) cadres.add(cadre(g, couleur));
   }
-  const marquer = (): void => { [...cadres.children].filter((b) => !b.userData.duree).forEach(jeter); if (sel) encadrer(sel, 0x1f5fe0); ecrireTextes(); redessiner(); };
+  const marquer = (): void => { vider(cadres); if (sel) encadrer(sel, 0x1f5fe0); ecrireTextes(); redessiner(); };
 
   function dresserLocal() {
     vider(local); const { large, prof } = plan;
@@ -507,7 +507,6 @@ export function creerVue(hote: HTMLElement, { choisir }: { choisir: (o: Objet | 
   }
   function maj(lignes: LigneScene[], a: ReglagesScene): InfoScene {
     const avant = pret ? plan : null; pret = true; plan = implanter(lignes, a);
-    [...cadres.children].filter((b) => b.userData.duree).forEach(jeter);
     const taille = !avant || Math.abs(avant.large - plan.large) > 0.01 || Math.abs(avant.prof - plan.prof) > 0.01;
     if (taille) dresserLocal();
     vider(reseau);
@@ -520,19 +519,16 @@ export function creerVue(hote: HTMLElement, { choisir }: { choisir: (o: Objet | 
     for (const k of plan.pieces) {
       gardes.add(k.cle); const vieux = enPlace.get(k.cle); const geoSig = `${k.sig}|${plan.pieces.length && k.pos.every((v) => v === 0) ? JSON.stringify(a) + plan.large : ''}|${a.flue}${a.kW}`;
       if (vieux && vieux.sig === geoSig) {
-        if (vieux.pos.join() !== k.pos.join()) { const p0 = vieux.g.position.clone(), p1 = new T.Vector3(...k.pos); vieux.pos = k.pos; animer(400, (u) => { vieux.g.position.lerpVectors(p0, p1, u); }, marquer); }
+        if (vieux.pos.join() !== k.pos.join()) { vieux.pos = k.pos; vieux.g.position.set(...k.pos); }
         continue;
       }
       if (vieux) jeter(vieux.g);
       const g = k.fab(); g.userData = { ligne: k.ligne, nom: k.nom, ref: k.ref }; g.position.set(...k.pos); objets.add(g);
       enPlace.set(k.cle, { g, sig: geoSig, pos: k.pos });
-      if (!vieux && !premier) animer(520, (u) => { g.scale.setScalar(0.55 + 0.45 * u); g.position.y = (enPlace.get(k.cle)?.pos[1] ?? k.pos[1]) + (1 - u) * 0.5; }, () => {
-        if (g.userData.part || !g.parent) return; const b = cadre(g, 0x12a150); b.userData.duree = 1; cadres.add(b); redessiner(); setTimeout(() => { jeter(b); redessiner(); }, 2000);
-      });
     }
-    for (const [cle, o] of enPlace) if (!gardes.has(cle)) { enPlace.delete(cle); o.g.userData.part = true; animer(220, (u) => o.g.scale.setScalar(Math.max(0.01, 1 - u)), () => jeter(o.g)); }
+    for (const [cle, o] of enPlace) if (!gardes.has(cle)) { enPlace.delete(cle); jeter(o.g); }
     marquer();
-    if (premier) { mesurer(); cadrer('ensemble', false); } else if (taille && !touche) cadrer();
+    if (premier) { mesurer(); cadrer('ensemble', false); } else if (taille && !touche) cadrer('ensemble', false);
     premier = false; return { caches: plan.caches, vide: plan.vide };
   }
 
@@ -558,7 +554,7 @@ export function creerVue(hote: HTMLElement, { choisir }: { choisir: (o: Objet | 
     textes(v: boolean) { voirTextes = v; redessiner(); },
     image(): Promise<Blob | null> { const etait = cadres.visible; cadres.visible = false; renderer.render(scene, cam); const c = document.createElement('canvas'); c.width = renderer.domElement.width; c.height = renderer.domElement.height; c.getContext('2d')?.drawImage(renderer.domElement, 0, 0); cadres.visible = etait; redessiner(); return new Promise((ok) => c.toBlob(ok, 'image/png')); },
     /** Objets en place, pour les contrôles automatiques. */
-    etat: () => ({ objets: objets.children.filter((g) => !g.userData.part).map((g) => ({ ligne: g.userData.ligne, b: new T.Box3().setFromObject(g) })), appels: renderer.info.render.calls }),
+    etat: () => ({ objets: objets.children.map((g) => ({ ligne: g.userData.ligne, b: new T.Box3().setFromObject(g) })), appels: renderer.info.render.calls }),
     detruire() { mort = true; cancelAnimationFrame(demande); ro.disconnect(); ctl.dispose(); vider(local); vider(reseau); vider(objets); vider(cadres); soleil.shadow.map?.dispose(); renderer.dispose(); hote.replaceChildren(); },
   };
 }

@@ -235,6 +235,9 @@ export class Moteur3D {
       this.scene.remove(m.a.racine);
       m.a.dispose();
     }
+    // Le produit s'affiche directement en place, sans montage : éclaté seulement si cette vue est choisie.
+    this.e = this.reglage.mode === 'eclate' ? 1 : 0;
+    this.o = this.reglage.ouverture ?? 0.5;
     this.modeles = this.reglage.objets.map((p) => {
       const a = p.construire();
       a.ouvrir?.(this.o);
@@ -242,6 +245,7 @@ export class Moteur3D {
       const u = englober(a);
       placerPieces(a, 0);
       const s = englober(a);
+      if (this.e) placerPieces(a, this.e);
       this.scene.add(a.racine);
       return { a, flux: fabriquerFlux(a), centre0: s.c, r0: s.r, centre1: u.c, r1: u.r, sol0: s.sol, sol1: u.sol, marche: true, tete: 0 };
     });
@@ -267,8 +271,6 @@ export class Moteur3D {
     );
     this.recentrer();
     Object.assign(this.angle, this.voulu);
-    // Entrée : les pièces s'assemblent.
-    this.e = this.calme ? 0 : 0.9;
     this.cadrer(1);
     this.renderer.shadowMap.needsUpdate = true;
   }
@@ -339,9 +341,11 @@ export class Moteur3D {
     const regle = this.o !== o0;
     if (regle) for (const n of this.modeles) n.a.ouvrir?.(this.o);
     const fosse = this.modeles.some((n) => n.a.cycle);
-    if (!this.libre && !this.calme) this.voulu.a += dt * (mode === 'film' ? 0.24 : 0.1) * (mode === 'film' ? 1 : Math.cos(this.temps * 0.35));
+    // Le produit reste immobile ; seul le film le fait tourner.
+    const tourne = mode === 'film' && !this.libre && !this.calme;
+    if (tourne) this.voulu.a += dt * 0.24;
     const glisse = Math.abs(this.voulu.a - this.angle.a) + Math.abs(this.voulu.b - this.angle.b) + Math.abs(this.voulu.zoom - this.angle.zoom) > 0.0008;
-    const anime = regle || bougePieces || this.x > 0 || vx > 0 || ve > 0 || fosse || glisse || (!this.libre && !this.calme);
+    const anime = regle || bougePieces || this.x > 0 || vx > 0 || ve > 0 || fosse || glisse || tourne || mode === 'film';
     if (!anime && this.aRedessiner <= 0) return;
     this.aRedessiner -= 1;
     this.temps += dt;
