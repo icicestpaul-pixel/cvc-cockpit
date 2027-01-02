@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { BomLine } from '../../core/types';
-import { kit, normaliser, type CatalogueRadiateurs, type ChoixRadiateur } from './regles';
+import { ROBINETTERIE, normaliser, packRadiateur, type CatalogueRadiateurs, type ChoixRadiateur } from './regles';
 
 export type DemandePrix = { entreprise: string; fournisseur: string; contact: string; avant: string; lieu: string; message: string; sans: string[] };
 export const DEMANDE_VIDE: DemandePrix = { entreprise: '', fournisseur: '', contact: '', avant: '', lieu: '', message: '', sans: [] };
@@ -103,15 +103,31 @@ export async function telechargerDemande(
     if (y > 240) { doc.addPage(); y = 22; }
     doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(...navy).text('Répartition des radiateurs par pièce', 15, y);
     const retirees = new Set(lignes.filter((l) => l.removed).map((l) => l.productId));
+    // Le pack tel que l'utilisateur l'a modifié : quantités saisies et lignes retirées (quantité 0).
+    const rolesRob = new Set(['tete', 'corps', 'retour', 'kit', 'kit+', 'module']);
+    const body: string[][] = [];
+    for (const e of radiateurs) {
+      const r = normaliser(e, cat);
+      const t = cat.tailles.get(r.code);
+      const pack = packRadiateur(r, cat).filter((k) => !retirees.has(k.code));
+      const qteRad = pack.find((k) => k.code === r.code)?.n ?? 0;
+      if (qteRad <= 0) continue;
+      const rob = pack
+        .filter((k) => rolesRob.has(ROBINETTERIE[k.code]?.role ?? ''))
+        .map((k) => {
+          const ref = cat.produits.get(k.code)?.reference ?? '';
+          return ref ? `${ref}${k.n > 1 ? ` x ${k.n}` : ''}` : '';
+        });
+      body.push([
+        r.piece || '-', `${t?.k.ref ?? ''} (${cat.produits.get(r.code)?.designation ?? ''})`,
+        String(qteRad), t?.k.p75 ? (t.k.p75 * qteRad).toLocaleString('fr-FR') : '-',
+        rob.filter(Boolean).join(' + ') || '-',
+      ].map(txt));
+    }
     autoTable(doc, {
       ...commun, startY: y + 3,
       head: [['Pièce', 'Radiateur', 'Qté', 'W 75/65/20', 'Robinetterie']],
-      body: radiateurs.map((e) => {
-        const r = normaliser(e, cat);
-        const t = cat.tailles.get(r.code);
-        const rob = kit(r, cat).slice(1).filter((k) => k.lot === 1 && !retirees.has(k.code)).map((k) => cat.produits.get(k.code)?.reference ?? '');
-        return [r.piece || '-', `${t?.k.ref ?? ''} (${cat.produits.get(r.code)?.designation ?? ''})`, String(r.qty), t?.k.p75 ? (t.k.p75 * r.qty).toLocaleString('fr-FR') : '-', rob.filter(Boolean).join(' + ') || '-'].map(txt);
-      }),
+      body,
       columnStyles: { 0: { cellWidth: 32 }, 2: { halign: 'right', cellWidth: 12 }, 3: { halign: 'right', cellWidth: 23 }, 4: { cellWidth: 45 } },
       didParseCell: (c) => { if (c.section === 'head' && (c.column.index === 2 || c.column.index === 3)) c.cell.styles.halign = 'right'; },
     });
