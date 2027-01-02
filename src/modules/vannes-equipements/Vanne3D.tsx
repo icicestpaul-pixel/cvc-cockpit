@@ -16,13 +16,12 @@ type Etat = {
   o: number; oVoulu: number;
   az: number; el: number; zoom: number;
   coupe: boolean; coupeK: number;
-  touche: boolean; temps: number; w: number; h: number;
+  temps: number; w: number; h: number;
 };
 
-const calme = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const DUREE = 5.2;
 
-/** Montage animé de l'équipement : vue éclatée, serrage, ouverture, passage de l'eau. */
+/** Équipement monté, avec le passage de l'eau et l'ouverture ; éclaté et montage sur demande. */
 export default function Vanne3D({ params, etiquettes }: Props): JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
   const calque = useRef<HTMLDivElement>(null);
@@ -80,8 +79,8 @@ export default function Vanne3D({ params, etiquettes }: Props): JSX.Element {
 
     const s: Etat = {
       renderer, scene, camera: new THREE.PerspectiveCamera(28, 1, 0.1, 60), m: null,
-      p: calme() ? 1 : 0, lecture: !calme(), o: calme() ? 1 : 0, oVoulu: 1, az: 0.62, el: 0.3, zoom: 1,
-      coupe: false, coupeK: 0, touche: false, temps: 0, w: 0, h: 0,
+      p: 1, lecture: false, o: 1, oVoulu: 1, az: 0.62, el: 0.3, zoom: 1,
+      coupe: false, coupeK: 0, temps: 0, w: 0, h: 0,
     };
     etat.current = s;
 
@@ -166,7 +165,6 @@ export default function Vanne3D({ params, etiquettes }: Props): JSX.Element {
       const cible = s.p >= 1 ? s.oVoulu : 0;
       s.o += Math.sign(cible - s.o) * Math.min(Math.abs(cible - s.o), dt / 1.3);
       s.coupeK += ((s.coupe ? 1 : 0) - s.coupeK) * Math.min(1, dt * 4);
-      if (!s.touche && !calme()) s.az = 0.62 + Math.sin(s.temps * 0.28) * 0.3;
       dessiner();
     };
     const animer = (): void => {
@@ -188,7 +186,6 @@ export default function Vanne3D({ params, etiquettes }: Props): JSX.Element {
       const dx = e.clientX - d[0];
       const dy = e.clientY - d[1];
       doigts.set(e.pointerId, [e.clientX, e.clientY]);
-      s.touche = true;
       if (doigts.size === 2) {
         const [a, b] = [...doigts.values()];
         const n = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -237,7 +234,11 @@ export default function Vanne3D({ params, etiquettes }: Props): JSX.Element {
     s.m = construireVanne3D(params);
     s.m.couper(s.coupe);
     s.scene.add(s.m.groupe);
-    if (!calme()) { s.p = montable ? 0 : 1; s.o = 0; s.lecture = montable; }
+    // Produit affiché monté ; le montage ne se joue que sur demande.
+    s.p = 1;
+    s.o = s.oVoulu;
+    s.lecture = false;
+    if (curseur.current) curseur.current.value = '100';
   }, [signature]);
 
   const rejouer = (): void => {
@@ -269,7 +270,7 @@ export default function Vanne3D({ params, etiquettes }: Props): JSX.Element {
   return (
     <div className="v3d">
       <div className="v3d-scene">
-        <canvas ref={canvas} role="img" aria-label="Montage animé en 3D de l’équipement avec ses brides, joints et fixations" />
+        <canvas ref={canvas} role="img" aria-label="Vue 3D de l’équipement avec ses brides, joints et fixations" />
         <div className="v3d-etiquettes" ref={calque} aria-hidden="true">
           <svg>
             {etiquettes.map((e) => (
@@ -288,11 +289,11 @@ export default function Vanne3D({ params, etiquettes }: Props): JSX.Element {
         {montable && (
           <label className="v3d-curseur">
             <span>Éclaté</span>
-            <input ref={curseur} id="van-3d-montage" type="range" min={0} max={100} defaultValue={calme() ? 100 : 0} aria-label="Avancement du montage" onChange={(e) => glisser(Number(e.target.value))} />
+            <input ref={curseur} id="van-3d-montage" type="range" min={0} max={100} defaultValue={100} aria-label="Avancement du montage" onChange={(e) => glisser(Number(e.target.value))} />
             <span>Monté</span>
           </label>
         )}
-        {montable && <button type="button" onClick={rejouer}>Rejouer le montage</button>}
+        {montable && <button type="button" onClick={rejouer}>Voir le montage</button>}
         {mobile && <button type="button" onClick={basculer}>{auto ? (ouvert ? 'Arrêter l’eau' : 'Faire circuler l’eau') : ouvert ? 'Fermer' : 'Ouvrir'}</button>}
         <button type="button" aria-pressed={coupe} onClick={voirCoupe}>Vue en coupe</button>
       </div>
