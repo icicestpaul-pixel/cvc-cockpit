@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  COMPAT, MARQUES, NIVEAUX, OFFRE, RADIATEUR_DEFAUT, ROBINETTERIE, SUPPORTS,
+  COMPAT, FORMES, MARQUES, NIVEAUX, OFFRE, RADIATEUR_DEFAUT, ROBINETTERIE, SUPPORTS,
   fixationActive, fixationsRadiateur, kit, kitFixation, kitOptions, normaliser, optionsRadiateur, puissanceTotale,
   tetesDe,
   type CatalogueRadiateurs, type ChoixRadiateur, type DiametreRob, type FixationRadiateur, type Forme, type Marque,
@@ -279,12 +279,11 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
   // ---- Robinetterie ----
   const robMode: ModeRobinet = r.robMode ?? 'NON';
   const dia: DiametreRob = r.dia ?? '1/2';
-  const formeKey: Forme = r.forme === 'd' ? 'd' : 'e';
   const marque = r.marque;
   const o = marque && r.c ? OFFRE[r.c]?.[marque] : undefined;
-  const corpsDispo = o ? o[formeKey] ?? o.e ?? [] : [];
+  const corpsDispo = o ? o[r.forme] ?? o.e ?? [] : [];
   const corpsChoisi = corpsDispo.includes(r.corps) ? r.corps : (corpsDispo[0] ?? '');
-  const tetes = tetesDe({ ...r, forme: formeKey, corps: corpsChoisi });
+  const tetes = tetesDe({ ...r, corps: corpsChoisi });
   const verdict = marque && r.c ? COMPAT[r.c]?.[marque] : undefined;
   const changerMarque = (b: Marque): void => maj({ marque: b, corps: '', tete: '', robMode: robMode === 'NON' ? 'TH' : robMode });
   const changerModeRob = (mode: ModeRobinet): void => {
@@ -348,7 +347,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
     panneaux: panneauxDe(k),
     elements,
     ral,
-    rob: { mode: robMode, dia, forme: formeKey === 'd' ? 'DR' : 'EQ' },
+    rob: { mode: robMode, dia, forme: r.forme },
     support,
     fixId: fixActive ? fixActive.id : null,
     nFix: fixActive && fixActive.pieces.length ? fixActive.pieces[0][1] : undefined,
@@ -606,9 +605,9 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                   </div>
                   <div>
                     <span className="radx-lab">Forme</span>
-                    <div className="radx-deux">
-                      {([['e', 'Équerre'], ['d', 'Droit']] as [Forme, string][]).filter(([f]) => o?.[f]).map(([f, l]) => (
-                        <button key={f} type="button" aria-pressed={formeKey === f} className={classeBouton(formeKey === f)} onClick={() => changerForme(f)}>{l}</button>
+                    <div className="radx-trois">
+                      {(Object.keys(FORMES) as Forme[]).filter((f) => o?.[f]?.length).map((f) => (
+                        <button key={f} type="button" aria-pressed={r.forme === f} className={classeBouton(r.forme === f)} onClick={() => changerForme(f)}>{FORMES[f]}</button>
                       ))}
                     </div>
                   </div>

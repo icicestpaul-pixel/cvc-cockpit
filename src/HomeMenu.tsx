@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react';
-import type { CatalogFamily } from './modules/chaudieres-atlantic/catalogDb';
+import { MarqueLogo } from './MarqueLogo';
 
 export type IconeCategorie = 'chaudiere' | 'radiateur' | 'ecs' | 'vanne';
 
@@ -109,16 +108,6 @@ export function CategorieIcon({ type, size = 46 }: { type: IconeCategorie; size?
   );
 }
 
-export function MarqueChip({ marque }: { marque: string }) {
-  return <span className="marque-chip">{marque}</span>;
-}
-
-function familleDe(f: CatalogFamily): 'chaudiere' | 'ecs' | null {
-  if (f.slug === 'varmax-2' || f.slug === 'varfree-evo') return 'chaudiere';
-  if (f.slug === 'rubis-evo') return 'ecs';
-  return null;
-}
-
 /** Pictogrammes des catégories sans module (pompe, tube, calcul). */
 function IconeOutil({ type, size = 34 }: { type: 'pompe' | 'tube' | 'calcul' | 'regulation'; size?: number }) {
   if (type === 'pompe') {
@@ -160,10 +149,7 @@ function IconeOutil({ type, size = 34 }: { type: 'pompe' | 'tube' | 'calcul' | '
 }
 
 type Props = {
-  families: CatalogFamily[];
-  renderCard: (f: CatalogFamily) => ReactNode;
-  onBoiler: (family: 'varmax' | 'varfree') => void;
-  onRubis: () => void;
+  onChaleur: () => void;
   onRadiateurs: () => void;
   nbRadiateurs: number;
   onVannes: () => void;
@@ -178,10 +164,7 @@ type Props = {
 
 /** Accueil du cockpit : catégories métier du site COSMAC. Les catégories sans module restent visibles, vides. */
 export default function HomeMenu({
-  families,
-  renderCard,
-  onBoiler,
-  onRubis,
+  onChaleur,
   onRadiateurs,
   nbRadiateurs,
   onVannes,
@@ -193,10 +176,6 @@ export default function HomeMenu({
   onListing,
   nbLignes,
 }: Props) {
-  const chaudieres = families.filter((f) => familleDe(f) === 'chaudiere');
-  const ecs = families.filter((f) => familleDe(f) === 'ecs');
-  const cartesFamilles = [...chaudieres, ...ecs];
-
   return (
     <div className="config cosmac-hub">
       <section className="hub-hero">
@@ -237,7 +216,7 @@ export default function HomeMenu({
           <span>Sélectionnez une famille pour ouvrir son atelier</span>
         </div>
         <div className="hub-grid">
-          <article className="hub-card hub-card-wide hub-rose">
+          <button type="button" className="hub-card hub-card-wide hub-rose" onClick={onChaleur}>
             <div className="hub-card-top">
               <span className="hub-thumb">
                 <CategorieIcon type="chaudiere" size={40} />
@@ -245,39 +224,20 @@ export default function HomeMenu({
               <span className="hub-badge hub-badge-rose">Atlantic 3D</span>
             </div>
             <div>
-              <h3>Chaudières Atlantic</h3>
+              <h3>Production de chaleur</h3>
               <p>
-                <b>Varmax 2</b> (sol 120–600 kW) &amp; <b>Varfree Evo</b> (murale 35–150 kW), packs
-                cascade, fumisterie et régulations Navistem. <b>Rubis Evo</b> : producteur d’eau
-                chaude sanitaire à échangeur à plaques.
+                Chaudières <b>Varmax 2</b> (sol) et <b>Varfree Evo</b> (murale), et eau chaude
+                sanitaire <b>Rubis Evo</b> : choisissez le type puis la marque Atlantic.
               </p>
-            </div>
-            {cartesFamilles.length > 0 ? (
-              <div className="hub-family-grid">{cartesFamilles.map(renderCard)}</div>
-            ) : (
-              <div className="hub-family-grid">
-                <button type="button" className="choice menu-card" onClick={() => onBoiler('varmax')}>
-                  <span className="choice-badge">Sol</span>
-                  <strong>Varmax 2</strong>
-                  <span className="choice-sub">Chaudière sol gaz à condensation</span>
-                </button>
-                <button type="button" className="choice menu-card" onClick={() => onBoiler('varfree')}>
-                  <span className="choice-badge">Murale</span>
-                  <strong>Varfree Evo</strong>
-                  <span className="choice-sub">Chaudière murale gaz à condensation</span>
-                </button>
-                <button type="button" className="choice menu-card" onClick={onRubis}>
-                  <span className="choice-badge">ECS</span>
-                  <strong>Rubis Evo</strong>
-                  <span className="choice-sub">Producteur d’eau chaude sanitaire</span>
-                </button>
+              <div className="hub-marques">
+                <MarqueLogo marque="Atlantic" />
               </div>
-            )}
+            </div>
             <div className="hub-card-foot">
-              <span>Configurer Varmax 2 / Varfree Evo</span>
+              <span>Ouvrir l’espace</span>
               <span>→</span>
             </div>
-          </article>
+          </button>
 
           <button type="button" className="hub-card hub-blue" onClick={onVannes}>
             <div className="hub-card-top">
@@ -292,6 +252,11 @@ export default function HomeMenu({
                 Robinetterie industrielle avec codes COSMAC, calcul automatique des contre-brides,
                 tirants, écrous et kits de raccordement.
               </p>
+              <div className="hub-marques">
+                <MarqueLogo marque="Tecofi" />
+                <MarqueLogo marque="Sferaco" />
+                <MarqueLogo marque="Codital" />
+              </div>
             </div>
             <div className="hub-card-foot">
               <span>Ouvrir le configurateur{nbVannes > 0 ? ` (${nbVannes})` : ''}</span>
@@ -312,6 +277,10 @@ export default function HomeMenu({
                 Stratos, Yonos, MAGNA, TP, Rexa, Unilift : équivalence Wilo et Grundfos au point de
                 fonctionnement, courbe de la pompe, 3D animée et kit de raccordement.
               </p>
+              <div className="hub-marques">
+                <MarqueLogo marque="Wilo" />
+                <MarqueLogo marque="Grundfos" />
+              </div>
             </div>
             <div className="hub-card-foot">
               <span>Choisir une pompe{nbPompes > 0 ? ` (${nbPompes})` : ''}</span>
@@ -332,6 +301,10 @@ export default function HomeMenu({
                 Vannes 2 et 3 voies, servomoteurs, régulateurs et sondes : la bonne vanne et son
                 moteur selon le débit, en 3D animée, reliés aux réseaux de votre chaufferie.
               </p>
+              <div className="hub-marques">
+                <MarqueLogo marque="Siemens" />
+                <MarqueLogo marque="Belimo" />
+              </div>
             </div>
             <div className="hub-card-foot">
               <span>Choisir une vanne motorisée{nbRegulation > 0 ? ` (${nbRegulation})` : ''}</span>
@@ -352,6 +325,13 @@ export default function HomeMenu({
                 <b>Reggane 3010 Compact</b> &amp; <b>Lamella</b> : proposition selon la puissance, le
                 régime d’eau et la place, fixations et robinetterie comprises.
               </p>
+              <div className="hub-marques">
+                <MarqueLogo marque="Finimetal" />
+                <MarqueLogo marque="Giacomini" />
+                <MarqueLogo marque="Danfoss" />
+                <MarqueLogo marque="Oventrop" />
+                <MarqueLogo marque="Comap" />
+              </div>
             </div>
             <div className="hub-card-foot">
               <span>Trouver un radiateur{nbRadiateurs > 0 ? ` (${nbRadiateurs})` : ''}</span>

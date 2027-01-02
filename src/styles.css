@@ -1484,43 +1484,6 @@ input {
   color: var(--navy);
 }
 
-.nav-dropdown {
-  position: relative;
-}
-
-.nav-menu {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: 4px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
-  display: flex;
-  flex-direction: column;
-  min-width: 170px;
-  padding: 4px;
-  z-index: 30;
-}
-
-.nav-menu button {
-  text-align: left;
-  background: none;
-  border: none;
-  padding: 8px 10px;
-  border-radius: 7px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--navy);
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.nav-menu button:hover {
-  background: #eef2f7;
-}
-
 .bom-pulse {
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.45), 0 6px 20px rgba(15, 23, 42, 0.08);
 }
@@ -1661,6 +1624,49 @@ input {
   background: var(--accent-soft);
   border: 1px solid #bfdbfe;
   color: var(--navy-2);
+}
+
+/* Logo de marque sur les produits (accueil et listing) */
+.marque-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 18px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+}
+
+.marque-logo img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 76px;
+  object-fit: contain;
+}
+
+.bom-marque {
+  height: 17px;
+  padding: 2px 4px;
+}
+
+.hub-marques {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.hub-marques .marque-logo {
+  height: 24px;
+  padding: 4px 7px;
+  border-radius: 7px;
+}
+
+.hub-marques .marque-logo img {
+  max-width: 92px;
 }
 
 .marque-chip {
@@ -1909,30 +1915,6 @@ input {
 
 .nav-item:hover { background: rgba(255, 255, 255, 0.1); }
 .nav-active { background: rgba(255, 255, 255, 0.18); color: #fff; }
-
-.nav-menu {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  box-shadow: 0 18px 40px rgba(7, 25, 54, 0.22);
-  padding: 6px;
-  z-index: 60;
-}
-
-.nav-menu button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 9px 12px;
-  border-radius: 10px;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #0f172a;
-  background: transparent;
-  border: none;
-}
-
-.nav-menu button:hover { background: #eff6ff; color: #0b2d5c; }
 
 /* ---------- Mise en page ---------- */
 .layout {
@@ -2422,7 +2404,16 @@ button.hub-emerald:hover { border-color: #059669; }
   white-space: nowrap;
 }
 .hub-family-grid .choice-meta { display: none; }
-.hub-family-grid .marque-chip { display: none; }
+.hub-family-grid .marque-chip:not(.marque-logo-repli) { display: none; }
+
+.hub-family-grid .choix-marque {
+  height: 16px;
+  padding: 1px 4px;
+}
+
+.hub-family-grid .choix-marque img {
+  max-width: 56px;
+}
 
 .hub-family-grid .pack-tag {
   padding: 2px 8px;
@@ -2434,6 +2425,13 @@ button.hub-emerald:hover { border-color: #059669; }
 }
 
 .hub-family-grid .btn { padding: 5px 9px; font-size: 0.68rem; border-radius: 9px; }
+
+/* Espace Production de chaleur */
+.chaleur-space { display: flex; flex-direction: column; gap: 14px; }
+.chaleur-etape h2 { margin: 0 0 8px; font-size: 1rem; }
+.chaleur-etape .hint { margin: 0 0 10px; }
+.chaleur-marque { display: inline-flex; align-items: center; gap: 8px; }
+.chaleur-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 600px; }
 
 /* Outils de calcul et devis */
 .hub-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -2608,13 +2606,4 @@ button.hub-tool { cursor: pointer; }
   .main-nav .nav-user,
   .main-nav .nav-auth { display: none; }
 
-  /* Menu déroulant des chaudières : panneau sous le bandeau, non rogné par le défilement */
-  .nav-dropdown { position: static; }
-  .nav-menu {
-    position: fixed;
-    left: 10px;
-    right: 10px;
-    top: auto;
-    margin-top: 4px;
-  }
 }
