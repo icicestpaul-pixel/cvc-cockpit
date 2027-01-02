@@ -1,6 +1,6 @@
 import { maxV3vCircuits } from '../chaudieres-atlantic/rules';
 import { debitMax, hauteur } from '../pompes/courbes';
-import { POMPES, type Marque, type Pompe } from '../pompes/donnees';
+import { POMPES, type Marque, type Pompe, type Usage } from '../pompes/donnees';
 import { choixPour, equivalences, pompeDe, type ChoixPompe, type Equivalence } from '../pompes/regles';
 import { besoinReseau, pompesChauffage, vannesReseau, type EtatChaufferie, type Modif } from './chaufferie';
 import { SERVO_PAR_ID, VANNE_PAR_ID } from './donnees';
@@ -60,10 +60,10 @@ export type PropositionPompe = { pompe: Pompe; dispo: number; score: number };
 const HORS_RESEAU = new Set(['Varios PICO-STG', 'Poly Yonos PICO']);
 
 /** Circulateurs qui tiennent le débit et la HMT, un par gamme, du mieux adapté au moins adapté. */
-export function proposerPompes(marque: Marque, q: number, h: number, double: boolean, max = 4): PropositionPompe[] {
+export function proposerPompes(marque: Marque, q: number, h: number, double: boolean, max = 4, usages: Usage[] = ['chauffage', 'domestique']): PropositionPompe[] {
   if (!(q > 0 && h > 0)) return [];
   const tuyau = dnTuyau(q);
-  const tous = POMPES.filter((p) => p.marque === marque && (p.usage === 'chauffage' || p.usage === 'domestique') && p.double === double && !HORS_RESEAU.has(p.gamme)).flatMap((pompe): PropositionPompe[] => {
+  const tous = POMPES.filter((p) => p.marque === marque && usages.includes(p.usage) && p.double === double && !HORS_RESEAU.has(p.gamme)).flatMap((pompe): PropositionPompe[] => {
     const dispo = hauteur(pompe, q) ?? 0;
     if (!pompe.consult && dispo < h) return [];
     if (pompe.consult && (dispo < h || q < debitMax(pompe) * 0.1)) return [];

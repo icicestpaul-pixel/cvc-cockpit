@@ -187,3 +187,7 @@
   .pmp-balise { font-size: 11px; padding: 3px 7px; }
   .pmp-equi { grid-template-columns: 104px minmax(0, 1fr); }
 }
+.pmp-dim { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; text-align: left; padding: 12px 15px; border: 1.5px solid var(--p2); border-radius: 14px; background: var(--pl); color: var(--t); }
+.pmp-dim:hover { background: #d1fae5; }
+.pmp-dim b { font-size: 14.5px; color: var(--p); }
+.pmp-dim span { font-size: 13px; color: var(--d); }

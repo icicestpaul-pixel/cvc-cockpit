@@ -1,0 +1,49 @@
+/* Dimensionnement rapide : débit, HMT et circulateur. */
+.dim-grille { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+.dim-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.dim-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dim-types button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--l); border-radius: 12px; background: #fff; color: var(--t); min-width: 0; }
+.dim-types b { font-size: 13.5px; }
+.dim-types span { font-size: 12px; color: var(--d); }
+.dim-types .on { border-color: var(--p2); box-shadow: 0 0 0 1px var(--p2); background: var(--pl); }
+.dim .pmp-champs { align-items: flex-end; }
+.dim .pmp-champ { flex-basis: 128px; }
+.dim-gauche { align-self: flex-start; text-align: left; }
+.dim-dn { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.dim-dn > span { color: var(--d); font-weight: 600; }
+.dim-pertes[open] { display: flex; flex-direction: column; gap: 10px; }
+.dim-pertes .pmp-champs { margin-top: 10px; }
+.dim-perte { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid #eef2f6; }
+.dim-perte .pmp-champ > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dim-resultat { background: #0b2d5c; border-color: #0b2d5c; color: #fff; }
+.dim-resultat dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.dim-resultat dt { font-size: 13px; color: #cfe0f5; }
+.dim-resultat dd { margin: 2px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.dim-resultat dd small { font-size: 13px; font-weight: 600; letter-spacing: 0; margin-left: 5px; color: #cfe0f5; white-space: nowrap; }
+.dim-manque { font-size: 14px; font-weight: 600; }
+.dim-resultat .pmp-table :is(th, td) { border-color: rgba(255, 255, 255, 0.18); font-weight: 500; }
+.dim-resultat .pmp-table td { text-align: right; padding-right: 0; }
+.dim-resultat .pmp-table tr:last-child :is(th, td) { font-weight: 800; }
+.dim-resultat :is(.pmp-table summary, .pmp-note) { color: #cfe0f5; }
+.dim-pompes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dim-pompe { position: relative; display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 12px; border: 1px solid var(--l); border-radius: 16px; }
+.dim-meilleur { border-color: var(--p2); box-shadow: 0 0 0 1px var(--p2); }
+.dim-pompe > .pmp-verdict { position: absolute; z-index: 1; top: 18px; left: 18px; }
+.dim-pompe .pmp-vignette { aspect-ratio: 4 / 3; }
+.dim-pompe h4 { font-size: 16px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.dim-pompe p { font-size: 13px; color: var(--d); line-height: 1.4; }
+.dim-pompe p b { color: var(--t); }
+.dim-pompe .pmp-code { align-self: flex-start; }
+.dim-pompe .pmp-btn { flex: none; margin-top: 3px; }
+.dim-pompe .pmp-autres button { flex: 1 1 100%; flex-direction: row; justify-content: space-between; gap: 8px; }
+.dim-pompe .pmp-autres small { white-space: nowrap; }
+@media (max-width: 1023px) { .dim-grille { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .dim-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dim .pmp-carte-tete .pmp-segments { width: 100%; }
+  .dim .pmp-carte-tete .pmp-segments button { flex: 1; padding: 10px 6px; white-space: normal; }
+  .dim .pmp-champ { flex-basis: 88px; }
+  .dim-resultat dd { font-size: 22px; }
+  .dim-resultat dd small { display: block; margin: 0; }
+}
+@media (max-width: 560px) { .dim-pompes { grid-template-columns: minmax(0, 1fr); } }

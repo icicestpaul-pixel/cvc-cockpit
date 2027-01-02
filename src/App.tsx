@@ -39,6 +39,8 @@ import { alertesRegul, configLabelRegul, genererRegul, lireRegul, produitRegul, 
 import { alertesChaufferie, analyser, reseauxScene, type ActionChaufferie, type EtatChaufferie } from './modules/regulation/chaufferie';
 import { lireReseaux, type ReseauChauffage } from './modules/regulation/reseaux';
 import Chaufferie from './modules/regulation/ControleChaufferie';
+import { saisieInitiale, type Saisie } from './modules/dimensionnement/calcul';
+import type { DepartPompe } from './modules/pompes/PompesConfigurator';
 import { alertesPompes, configLabelPompes, genererPompes, lirePompes, produitPompe, type ChoixPompe } from './modules/pompes/regles';
 import Welcome from './Welcome';
 import HomeMenu, { CategorieIcon } from './HomeMenu';
@@ -86,6 +88,7 @@ const POMPES_MODULE_ID = 'pompes';
 const REGULATION_MODULE_ID = 'regulation';
 const Reseaux = lazy(() => import('./modules/regulation/EcranReseaux'));
 const RegulationConfigurator = lazy(() => import('./modules/regulation/RegulationConfigurator'));
+const DimensionnementCirculateur = lazy(() => import('./modules/dimensionnement/DimensionnementCirculateur'));
 const PompesConfigurator = lazy(() => import('./modules/pompes/PompesConfigurator'));
 
 /** Radiateurs et robinetterie : lus dans Supabase seulement quand on en a besoin. */
@@ -132,7 +135,7 @@ const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateur
 
 type Persisted = { project: Project; answers: ProjectAnswers; cloudId: string | null };
 
-type View = 'home' | 'chaleur' | 'boiler' | 'rubis' | 'radiateurs' | 'vannes' | 'pompes' | 'regulation' | 'reseaux' | 'listing';
+type View = 'home' | 'chaleur' | 'boiler' | 'rubis' | 'radiateurs' | 'vannes' | 'pompes' | 'dimensionnement' | 'regulation' | 'reseaux' | 'listing';
 
 /** Produits de l'espace Production de chaleur, classés par type puis par marque Atlantic. */
 const CHALEUR_PRODUITS = [
@@ -262,6 +265,9 @@ export default function App() {
   const [project, setProject] = useState<Project>(initial.project);
   const [cloudId, setCloudId] = useState<string | null>(initial.cloudId);
   const [view, setView] = useState<View>('home');
+  /** Dimensionnement en cours, et circulateur qu'il vient d'ouvrir. */
+  const [dimension, setDimension] = useState<Saisie>(saisieInitiale);
+  const [departPompe, setDepartPompe] = useState<DepartPompe>();
   const [etapeChaudiere, setEtapeChaudiere] = useState(0);
   const [intro, setIntro] = useState<'closed' | 'unfolding' | 'open'>('closed');
 
@@ -880,8 +886,9 @@ export default function App() {
         </button>
         <button
           type="button"
-          className={`nav-item ${view === 'pompes' ? 'nav-active' : ''}`}
+          className={`nav-item ${view === 'pompes' || view === 'dimensionnement' ? 'nav-active' : ''}`}
           onClick={() => {
+            setDepartPompe(undefined);
             setView('pompes');
           }}
         >
@@ -1265,9 +1272,26 @@ export default function App() {
                 onDevis={goPack}
               />
             )
+          ) : view === 'dimensionnement' ? (
+            <Suspense fallback={<p className="empty">Chargement du calcul…</p>}>
+              <DimensionnementCirculateur
+                saisie={dimension}
+                onSaisie={setDimension}
+                puissanceProjet={etatChaufferie.chaudiere ? etatChaufferie.chaudiere.kW * etatChaufferie.chaudiere.qty : 0}
+                onOuvrir={(d) => {
+                  setDepartPompe(d);
+                  setView('pompes');
+                  window.scrollTo(0, 0);
+                }}
+                onHome={() => setView('home')}
+              />
+            </Suspense>
           ) : view === 'pompes' ? (
             <Suspense fallback={<p className="empty">Chargement du configurateur…</p>}>
               <PompesConfigurator
+                key={departPompe ? `${departPompe.pompeId}-${departPompe.q}-${departPompe.h}` : 'libre'}
+                depart={departPompe}
+                onDimensionner={() => setView('dimensionnement')}
                 liste={answers.pompes}
                 onChange={(pompes) => setAnswers((prev) => ({ ...prev, pompes }))}
                 onHome={() => setView('home')}
@@ -1466,7 +1490,11 @@ export default function App() {
               onChaleur={openChaleur}
               onRadiateurs={() => setView('radiateurs')}
               nbRadiateurs={answers.radiateurs.length}
-              onPompes={() => setView('pompes')}
+              onPompes={() => {
+                setDepartPompe(undefined);
+                setView('pompes');
+              }}
+              onDimensionner={() => setView('dimensionnement')}
               nbPompes={answers.pompes.length}
               onRegulation={() => setView('regulation')}
               nbRegulation={answers.regulation.length}

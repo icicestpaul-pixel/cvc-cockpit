@@ -7,7 +7,8 @@ type Props = {
   equivalent?: Pompe;
   point: { q: number; h: number };
   hgeo: number;
-  onPoint: (q: number, h: number) => void;
+  /** Absent : courbe en lecture seule. */
+  onPoint?: (q: number, h: number) => void;
 };
 
 /** Une couleur par marque, quel que soit le modèle choisi en premier. */
@@ -92,6 +93,7 @@ export default function CourbePompe({ pompe, equivalent, point, hgeo, onPoint }:
           onPointerMove={(e) => setVise(lire(e)[0])}
           onPointerLeave={() => setVise(null)}
           onClick={(e) => {
+            if (!onPoint) return;
             const [q, h] = lire(e);
             const pas = qMax > 100 ? 1 : 10;
             onPoint(Math.max(0.1, Math.round(q * pas) / pas), Math.max(0.1, Math.round(h * 10) / 10));
@@ -135,7 +137,7 @@ export default function CourbePompe({ pompe, equivalent, point, hgeo, onPoint }:
           </div>
         )}
       </div>
-      <p className="pmp-note">Touchez la courbe pour déplacer le point demandé. {pompes.some((p) => p.double) ? 'Pompe double : courbe d’une seule tête en service. ' : ''}{pompes.some((p) => p.consult) ? 'Gamme sur consultation : la courbe est la limite de toute la gamme, pas celle d’un modèle. ' : ''}</p>
+      <p className="pmp-note">{onPoint ? 'Touchez la courbe pour déplacer le point demandé. ' : ''}{pompes.some((p) => p.double) ? 'Pompe double : courbe d’une seule tête en service. ' : ''}{pompes.some((p) => p.consult) ? 'Gamme sur consultation : la courbe est la limite de toute la gamme, pas celle d’un modèle. ' : ''}</p>
       <details className="pmp-table">
         <summary>Valeurs des courbes</summary>
         <table>
