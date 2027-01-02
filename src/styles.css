@@ -2545,3 +2545,76 @@ button.hub-tool { cursor: pointer; }
   .hub-tool-actions,
   .hub-tool-click .hub-tool-actions { grid-template-columns: 1fr; }
 }
+
+/* ---------- Bandeau téléphone : compact ---------- */
+@media (max-width: 640px) {
+  .top-shell .topbar,
+  .topbar {
+    max-width: none;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 6px 10px 8px;
+  }
+
+  /* Nom du projet, client et statut : masqués sur téléphone, gardés sur ordinateur */
+  .project-fields { display: none; }
+
+  .brand { gap: 9px; min-width: 0; }
+
+  .logo {
+    width: 56px;
+    height: 46px;
+    border-radius: 12px;
+    font-size: 1.1rem;
+    letter-spacing: 0.4px;
+  }
+
+  .brand-text strong { font-size: 1.08rem; }
+  .brand-text span { display: none; }
+
+  .cloud-actions {
+    margin-left: auto;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  /* Adresse e-mail déjà dans la navigation : la pastille disparaît sur téléphone */
+  .cloud-actions .cloud-dot { display: none; }
+  .cloud-actions .btn { padding: 6px 9px; font-size: 0.72rem; border-radius: 10px; }
+  .cloud-msg { font-size: 0.68rem; padding: 3px 7px; }
+
+  /* Navigation : une seule ligne, défilement horizontal */
+  .main-nav {
+    max-width: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    padding: 0 10px 7px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .main-nav::-webkit-scrollbar { display: none; }
+
+  .main-nav .nav-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 6px 10px;
+    font-size: 0.74rem;
+    border-radius: 10px;
+  }
+
+  /* Compte : déjà dans le bandeau (boutons), pas de doublon dans la navigation */
+  .main-nav .nav-user,
+  .main-nav .nav-auth { display: none; }
+
+  /* Menu déroulant des chaudières : panneau sous le bandeau, non rogné par le défilement */
+  .nav-dropdown { position: static; }
+  .nav-menu {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    top: auto;
+    margin-top: 4px;
+  }
+}

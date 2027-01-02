@@ -980,7 +980,7 @@ export default function App() {
         ) : (
           <button
             type="button"
-            className={`nav-item ${showAuth ? 'nav-active' : ''}`}
+            className={`nav-item nav-auth ${showAuth ? 'nav-active' : ''}`}
             onClick={() => {
               setNavOpen(false);
               openAuth('signin');
