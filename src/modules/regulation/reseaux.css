@@ -1,0 +1,48 @@
+/* Réseaux de chauffage, étape de la production de chaleur. */
+.res.pmp { gap: 14px; }
+.res h3 { font-size: 15px; }
+.res h4 { font-size: 14px; }
+.res .hint { margin-top: 4px; }
+.res-carte { border: 1px solid var(--l); border-radius: 16px; background: #fff; min-width: 0; }
+.res-ouverte { border-color: var(--p2); box-shadow: 0 0 0 1px var(--p2); }
+.res-tete { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.res-rang { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: #e7edf5; color: #334155; font-weight: 800; font-size: 14px; }
+.res-fait { background: #14603a; color: #fff; }
+.res-titre { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left; border: 0; background: none; padding: 4px 0; color: var(--t); }
+.res-titre b { font-size: 15px; overflow-wrap: anywhere; }
+.res-titre span { font-size: 12.5px; color: var(--d); font-variant-numeric: tabular-nums; }
+.res .chf-compte { flex: none; }
+.res-corps { display: flex; flex-direction: column; gap: 12px; padding: 4px 14px 14px; }
+.res-nom { flex: 2 1 180px; }
+.res-point { padding: 12px; border-radius: 14px; background: var(--pl); }
+.res-point .pmp-champ > span { color: #163f76; font-weight: 700; font-size: 14px; }
+.res-point input { font-size: 18px; }
+.res-choix { display: flex; flex-wrap: wrap; gap: 8px; }
+.res-bloc { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid #eef2f6; }
+.res-produit { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: center; }
+.res-produit b { font-size: 16px; overflow-wrap: anywhere; }
+.res-produit p { font-size: 13px; color: var(--d); line-height: 1.45; }
+.res-produit .pmp-code { display: inline-block; margin-top: 5px; }
+.res-equi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 11px 12px; border-radius: 12px; background: #f4f7fa; font-size: 13.5px; }
+.res-equi > span { flex-basis: 100%; font-size: 13px; font-weight: 600; color: var(--d); }
+.res-equi > div { flex: 1 1 220px; min-width: 0; }
+.res-equi p { font-size: 12.5px; color: var(--d); line-height: 1.7; }
+.res-equi .pmp-verdict { font-size: 12px; padding: 2px 7px; }
+.res .btn { white-space: normal; }
+.res-reprise { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 11px 13px; border: 1px dashed #a7b4c4; border-radius: 14px; font-size: 13.5px; }
+.res-reprise p { flex: 1 1 220px; }
+.res-ajout { display: flex; flex-direction: column; gap: 8px; }
+.res-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.res-types button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--l); border-radius: 12px; background: #fff; color: var(--t); }
+.res-types button:hover { border-color: var(--p2); background: var(--pl); }
+.res-types b { font-size: 13.5px; }
+.res-types span { font-size: 12px; color: var(--d); }
+.res .pmp-actions { align-items: center; }
+.res .pmp-actions .pmp-message { flex: 1 1 220px; }
+@media (max-width: 720px) {
+  .res-produit { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+  .res-tete { flex-wrap: wrap; }
+  .res-titre { flex-basis: 60%; }
+  .res .pmp-segments button { padding: 11px 12px; }
+}
+@media (min-width: 721px) { .res .pmp-champ select, .res .res-nom input { font-size: 15px; } .res-point input, .res .res-point input { font-size: 18px; } }

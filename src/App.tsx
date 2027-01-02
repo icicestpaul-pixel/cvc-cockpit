@@ -23,7 +23,7 @@ import {
   type CloudProject,
   type TariffSearchItem,
 } from './core/supabase';
-import Configurator from './modules/chaudieres-atlantic/Configurator';
+import Configurator, { ETAPE_RESEAUX } from './modules/chaudieres-atlantic/Configurator';
 import RubisConfigurator from './modules/rubis-atlantic/RubisConfigurator';
 import InstallationPanel from './modules/installation/InstallationPanel';
 import RadiateursConfigurator from './modules/radiateurs/RadiateursConfigurator';
@@ -37,7 +37,8 @@ import {
 } from './modules/vannes-equipements/regles';
 import { alertesRegul, configLabelRegul, genererRegul, lireRegul, produitRegul, type ChoixRegul } from './modules/regulation/regles';
 import { alertesChaufferie, analyser, reseauxScene, type ActionChaufferie, type EtatChaufferie } from './modules/regulation/chaufferie';
-import Chaufferie from './modules/regulation/Chaufferie';
+import { lireReseaux, type ReseauChauffage } from './modules/regulation/reseaux';
+import Chaufferie from './modules/regulation/ControleChaufferie';
 import { alertesPompes, configLabelPompes, genererPompes, lirePompes, produitPompe, type ChoixPompe } from './modules/pompes/regles';
 import Welcome from './Welcome';
 import HomeMenu, { CategorieIcon } from './HomeMenu';
@@ -83,6 +84,7 @@ const POMPES_MODULE_ID = 'pompes';
 
 /** Chargé à l'ouverture de la catégorie : la 3D n'alourdit pas l'accueil. */
 const REGULATION_MODULE_ID = 'regulation';
+const Reseaux = lazy(() => import('./modules/regulation/EcranReseaux'));
 const RegulationConfigurator = lazy(() => import('./modules/regulation/RegulationConfigurator'));
 const PompesConfigurator = lazy(() => import('./modules/pompes/PompesConfigurator'));
 
@@ -122,14 +124,15 @@ type ProjectAnswers = {
   vannes: ChoixVanne[];
   pompes: ChoixPompe[];
   regulation: ChoixRegul[];
+  reseaux: ReseauChauffage[];
   demande: DemandePrix;
 };
 
-const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateurs: [], vannes: [], pompes: [], regulation: [], demande: DEMANDE_VIDE };
+const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateurs: [], vannes: [], pompes: [], regulation: [], reseaux: [], demande: DEMANDE_VIDE };
 
 type Persisted = { project: Project; answers: ProjectAnswers; cloudId: string | null };
 
-type View = 'home' | 'chaleur' | 'boiler' | 'rubis' | 'radiateurs' | 'vannes' | 'pompes' | 'regulation' | 'listing';
+type View = 'home' | 'chaleur' | 'boiler' | 'rubis' | 'radiateurs' | 'vannes' | 'pompes' | 'regulation' | 'reseaux' | 'listing';
 
 /** Produits de l'espace Production de chaleur, classés par type puis par marque Atlantic. */
 const CHALEUR_PRODUITS = [
@@ -157,6 +160,7 @@ function parseAnswers(raw: unknown): ProjectAnswers {
       vannes: Array.isArray(obj.vannes) ? (obj.vannes as ChoixVanne[]) : [],
       pompes: lirePompes(obj.pompes),
       regulation: lireRegul(obj.regulation),
+      reseaux: lireReseaux(obj.reseaux),
       demande: { ...DEMANDE_VIDE, ...(obj.demande as Partial<DemandePrix> | undefined) },
     };
   }
@@ -258,6 +262,7 @@ export default function App() {
   const [project, setProject] = useState<Project>(initial.project);
   const [cloudId, setCloudId] = useState<string | null>(initial.cloudId);
   const [view, setView] = useState<View>('home');
+  const [etapeChaudiere, setEtapeChaudiere] = useState(0);
   const [intro, setIntro] = useState<'closed' | 'unfolding' | 'open'>('closed');
 
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -402,13 +407,15 @@ export default function App() {
       pompes: answers.pompes,
       radiateurs: answers.radiateurs,
       regulation: answers.regulation,
+      reseaux: answers.reseaux,
     }),
-    [answers.chaudiere, answers.rubis, answers.pompes, answers.radiateurs, answers.regulation],
+    [answers.chaudiere, answers.rubis, answers.pompes, answers.radiateurs, answers.regulation, answers.reseaux],
   );
   const chaufferie = useMemo(() => analyser(etatChaufferie), [etatChaufferie]);
   const agirChaufferie = (a: ActionChaufferie): void => {
     if (a.modif) setAnswers((prev) => ({ ...prev, ...a.modif }));
-    if (a.aller) setView(a.aller);
+    if (a.aller === 'reseaux') openReseaux();
+    else if (a.aller) setView(a.aller);
   };
 
   useEffect(() => {
@@ -447,6 +454,12 @@ export default function App() {
         lines: visible.filter((l) => packGroupOf(l, catalog) === g.key),
       })).filter((g) => g.lines.length > 0),
     [visible, catalog],
+  );
+
+  const reseauxEcran = (
+    <Suspense fallback={<p className="empty">Chargement des réseaux…</p>}>
+      <Reseaux etat={etatChaufferie} onModif={(modif) => setAnswers((prev) => ({ ...prev, ...modif }))} />
+    </Suspense>
   );
 
   // Vue 3D et pack à droite des configurateurs Varmax 2, Varfree Evo et Rubis Evo :
@@ -583,6 +596,7 @@ export default function App() {
           vannes: answers.vannes,
           pompes: answers.pompes,
           regulation: answers.regulation,
+          reseaux: answers.reseaux,
           demande: answers.demande,
         },
         lines: project.lines,
@@ -664,7 +678,15 @@ export default function App() {
         }),
       };
     });
+    setEtapeChaudiere(0);
     setView('boiler');
+  }
+
+  /** Réseaux de chauffage : dernière étape de la chaudière, ou page seule sans chaudière. */
+  function openReseaux(): void {
+    if (answers.chaudiere) setEtapeChaudiere(ETAPE_RESEAUX);
+    setView(answers.chaudiere ? 'boiler' : 'reseaux');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function openRubis(): void {
@@ -842,7 +864,7 @@ export default function App() {
         </button>
         <button
           type="button"
-          className={`nav-item ${view === 'chaleur' || view === 'boiler' || view === 'rubis' ? 'nav-active' : ''}`}
+          className={`nav-item ${view === 'chaleur' || view === 'boiler' || view === 'rubis' || view === 'reseaux' ? 'nav-active' : ''}`}
           onClick={openChaleur}
         >
           Production de chaleur
@@ -1074,7 +1096,20 @@ export default function App() {
                 rubisInPack={answers.rubis !== null}
                 onAddRubis={openRubis}
                 onRemoveRubis={removeRubis}
+                step={etapeChaudiere}
+                setStep={setEtapeChaudiere}
+                reseaux={reseauxEcran}
               />
+              {installation}
+            </div>
+          ) : view === 'reseaux' ? (
+            <div className="avec-installation">
+              <div className="config">
+                <div className="rubis-top">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={openChaleur}>← Production de chaleur</button>
+                </div>
+                {reseauxEcran}
+              </div>
               {installation}
             </div>
           ) : view === 'rubis' && answers.rubis ? (
@@ -1113,6 +1148,18 @@ export default function App() {
                   ))}
                 </div>
               </section>
+
+              {!chaleurType && (
+                <section className="card chaleur-etape">
+                  <h2>Réseaux de chauffage</h2>
+                  <p className="hint">Débit et HMT de chaque réseau : circulateur Wilo ou Grundfos et vanne 3 voies proposés.</p>
+                  <div>
+                    <button type="button" className="btn btn-primary" onClick={openReseaux}>
+                      {answers.reseaux.length ? `Voir les réseaux (${answers.reseaux.length})` : 'Définir les réseaux'}
+                    </button>
+                  </div>
+                </section>
+              )}
 
               {chaleurType && (
                 <section className="card chaleur-etape">
@@ -1276,7 +1323,7 @@ export default function App() {
                       if (project.lines.length === 0) return;
                       if (window.confirm('Vider le pack ? Toutes les lignes seront effacées.')) {
                         setProject((p) => ({ ...p, lines: [] }));
-                        setAnswers((prev) => ({ ...prev, chaudiere: null, rubis: null, radiateurs: [], vannes: [], pompes: [], regulation: [] }));
+                        setAnswers((prev) => ({ ...prev, chaudiere: null, rubis: null, radiateurs: [], vannes: [], pompes: [], regulation: [], reseaux: [] }));
                         setView('home');
                       }
                     }}

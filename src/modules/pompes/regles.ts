@@ -22,6 +22,8 @@ export type ChoixPompe = {
   /** Pompe proposée en équivalence de ce modèle. */
   equivalentDe?: string;
   repere: string;
+  /** Réseau de chauffage servi (module régulation). */
+  reseauId?: string;
 };
 
 export type CategorieId = 'collectif' | 'domestique' | 'ecs' | 'relevage' | 'surpression';

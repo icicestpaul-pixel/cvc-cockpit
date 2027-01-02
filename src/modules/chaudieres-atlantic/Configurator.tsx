@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   configLabel,
@@ -23,9 +22,14 @@ type Props = {
   rubisInPack: boolean;
   onAddRubis: () => void;
   onRemoveRubis: () => void;
+  /** Étape affichée, et étape « Réseaux » (circulateurs et vannes 3 voies). */
+  step: number;
+  setStep: (step: number) => void;
+  reseaux: ReactNode;
 };
 
-const STEPS = ['Gamme', 'Modèle', 'Installation', 'Régulation & options'] as const;
+const STEPS = ['Gamme', 'Modèle', 'Installation', 'Régulation & options', 'Réseaux'] as const;
+export const ETAPE_RESEAUX = STEPS.length - 1;
 
 const FLUE_HINTS: Record<Flue, string> = {
   B23: 'Évacuation par cheminée, air pris dans le local.',
@@ -45,8 +49,10 @@ export default function Configurator({
   rubisInPack,
   onAddRubis,
   onRemoveRubis,
+  step,
+  setStep,
+  reseaux,
 }: Props) {
-  const [step, setStep] = useState(0);
   const a = answers;
 
   const update = (patch: Partial<BoilerAnswers>): void => {
@@ -374,11 +380,13 @@ export default function Configurator({
         </section>
       )}
 
+      {step === ETAPE_RESEAUX && reseaux}
+
       <div className="nav-row">
         <button
           type="button"
           className="btn btn-ghost"
-          onClick={() => setStep((s) => Math.max(0, s - 1))}
+          onClick={() => setStep(Math.max(0, step - 1))}
           disabled={step === 0}
         >
           ← Précédent
@@ -388,7 +396,7 @@ export default function Configurator({
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
+            onClick={() => setStep(Math.min(STEPS.length - 1, step + 1))}
           >
             Suivant →
           </button>

@@ -69,3 +69,5 @@
   .reg-jauges { gap: 6px; }
   .reg-jauges div { padding: 8px; }
 }
+/* Cinq étapes sur une seule ligne à côté de la vue 3D. */
+@media (min-width: 1280px) { .avec-installation .stepper { gap: 4px; } .avec-installation .step { padding: 8px 7px; gap: 6px; flex: 1 1 auto; } }

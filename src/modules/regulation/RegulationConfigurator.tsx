@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Vignette3D } from '../pompes/PompeVue3D';
 import '../pompes/pompes.css';
 import { BRIDES_LABELS, type BrideType } from '../vannes-equipements/vannesEquipementsData';
-import Chaufferie from './Chaufferie';
+import Chaufferie from './ControleChaufferie';
 import type { ActionChaufferie, Analyse } from './chaufferie';
 import { APPAREILS, APPAREIL_PAR_ID, FORCES, GROUPES, RACCORDS, SERVO_PAR_ID, VANNES, VANNE_PAR_ID, type Appareil, type GroupeAppareil, type Signal, type Tension, type Vanne } from './donnees';
 import { objetAppareil, objetVanne } from './objets3d';
