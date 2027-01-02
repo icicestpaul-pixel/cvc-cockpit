@@ -109,7 +109,7 @@ export function CategorieIcon({ type, size = 46 }: { type: IconeCategorie; size?
 }
 
 /** Pictogrammes des catégories sans module (pompe, tube, calcul). */
-function IconeOutil({ type, size = 34 }: { type: 'pompe' | 'tube' | 'calcul'; size?: number }) {
+function IconeOutil({ type, size = 34 }: { type: 'pompe' | 'tube' | 'calcul' | 'regulation'; size?: number }) {
   if (type === 'pompe') {
     return (
       <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -118,6 +118,17 @@ function IconeOutil({ type, size = 34 }: { type: 'pompe' | 'tube' | 'calcul'; si
         <circle cx="24" cy="24" r="5.5" fill="#10b981" />
         <path d="M24 17V9h8" stroke="#059669" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M36 24h6" stroke="#059669" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (type === 'regulation') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <rect x="15" y="5" width="18" height="13" rx="3.5" fill="#e0edff" stroke="#2563eb" strokeWidth="1.8" />
+        <path d="M24 18v9" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" />
+        <path d="M24 28L9 21v14zM24 28l15-7v14z" fill="#e0edff" stroke="#2563eb" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M24 28l-7 14h14z" fill="#2563eb" stroke="#2563eb" strokeWidth="1.8" strokeLinejoin="round" />
+        <circle cx="24" cy="11.5" r="2.4" fill="#f97316" />
       </svg>
     );
   }
@@ -145,6 +156,8 @@ type Props = {
   nbVannes: number;
   onPompes: () => void;
   nbPompes: number;
+  onRegulation: () => void;
+  nbRegulation: number;
   onListing: () => void;
   nbLignes: number;
 };
@@ -158,6 +171,8 @@ export default function HomeMenu({
   nbVannes,
   onPompes,
   nbPompes,
+  onRegulation,
+  nbRegulation,
   onListing,
   nbLignes,
 }: Props) {
@@ -182,7 +197,7 @@ export default function HomeMenu({
           </div>
           <div className="hub-quote-name">Pack en cours</div>
           <div className="hub-quote-stats">
-            {nbLignes} poste(s) • {nbRadiateurs} radiateur(s) • {nbVannes} vanne(s) • {nbPompes} pompe(s)
+            {nbLignes} poste(s) • {nbRadiateurs} radiateur(s) • {nbVannes} vanne(s) • {nbPompes} pompe(s) • {nbRegulation} régulation(s)
           </div>
           <div className="hub-quote-actions">
             <button type="button" className="hub-btn hub-btn-emerald" onClick={onListing}>
@@ -269,6 +284,30 @@ export default function HomeMenu({
             </div>
             <div className="hub-card-foot">
               <span>Choisir une pompe{nbPompes > 0 ? ` (${nbPompes})` : ''}</span>
+              <span>→</span>
+            </div>
+          </button>
+
+          <button type="button" className="hub-card hub-blue" onClick={onRegulation}>
+            <div className="hub-card-top">
+              <span className="hub-thumb">
+                <IconeOutil type="regulation" />
+              </span>
+              <span className="hub-badge hub-badge-blue">Siemens • Belimo</span>
+            </div>
+            <div>
+              <h3>Régulation</h3>
+              <p>
+                Vannes 2 et 3 voies, servomoteurs, régulateurs et sondes : la bonne vanne et son
+                moteur selon le débit, en 3D animée, reliés aux réseaux de votre chaufferie.
+              </p>
+              <div className="hub-marques">
+                <MarqueLogo marque="Siemens" />
+                <MarqueLogo marque="Belimo" />
+              </div>
+            </div>
+            <div className="hub-card-foot">
+              <span>Choisir une vanne motorisée{nbRegulation > 0 ? ` (${nbRegulation})` : ''}</span>
               <span>→</span>
             </div>
           </button>

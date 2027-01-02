@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Forme, Pompe } from './donnees';
+import type { Objet3D } from './moteur3d';
 import { Atelier, CourbeF, tubeVariable, v, type V3 } from './outils3d';
 
 /**
@@ -1016,6 +1017,8 @@ function maintien(a: Atelier, p: Pompe): void {
 }
 
 const NOYES: Forme[] = ['stratos', 'yonos', 'pico', 'starz', 'nova', 'topz', 'magna1', 'magna3', 'alpha', 'solar', 'comfort', 'up'];
+/** Pompes dessinées sur un tuyau vertical ; les autres sur un tuyau horizontal. */
+export const surTuyauVertical = (p: Pompe): boolean => NOYES.includes(p.forme);
 const VENTILEES: Forme[] = ['giga', 'gigas', 'dpl', 'tp', 'tpe', 'ipz', 'atmosi'];
 
 /** Construit le modèle d'une pompe. */
@@ -1038,3 +1041,7 @@ export function vueInitiale(p: Pompe, mode: 'reel' | 'eau' | 'eclate' = 'reel'):
   if (['atmosn', 'atmosb', 'nb', 'nbe', 'nk'].includes(p.forme)) return { a: -0.5, b: 1.2 };
   return { a: 0.5, b: 1.22 };
 }
+
+export const objetPompe = (p: Pompe): Objet3D => ({
+  id: p.id, cle: `${p.forme}-${p.double}-${p.acs ?? ''}-${p.bride}-${p.flotteur ?? ''}`, construire: () => construirePompe(p), vue: (mode) => vueInitiale(p, mode),
+});

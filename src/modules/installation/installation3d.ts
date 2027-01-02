@@ -2,9 +2,17 @@
 // Unité : mètre. x vers la droite, y vers le haut, z du mur du fond vers le spectateur.
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import type { Atelier } from '../pompes/outils3d';
+import { construirePompe, surTuyauVertical } from '../pompes/pompe3d';
+import { pompeDe } from '../pompes/regles';
+import { SERVO_PAR_ID, VANNE_PAR_ID } from '../regulation/donnees';
+import { construireVanne } from '../regulation/vannes3d';
 
-export type LigneScene = { key: string; id: string; name: string; ref: string; qty: number; removed: boolean; obsolete: boolean; manual: boolean };
-export type ReglagesScene = { kW: number; flue: string };
+export type LigneScene = { key: string; id: string; name: string; ref: string; qty: number; removed: boolean; obsolete: boolean; manual: boolean; module?: string };
+/** Réseau de chauffage : vanne 3 voies, servomoteur et circulateur choisis (identifiants des modules, vide = à prévoir). */
+export type ReseauScene = { nom: string; vanne: string; servo: string; pompe: string };
+export type ReglagesScene = { kW: number; flue: string; reseaux?: ReseauScene[] };
 type P3 = [number, number, number];
 type Raccords = { dep: number; ret: number; fum: number; d: number };
 type Fond =
@@ -77,6 +85,22 @@ function tuyau(pts: P3[], r: number, m: Mat): T.Group {
 const grp = (...x: (T.Object3D | (T.Object3D | null)[] | null)[]): T.Group => { const g = new T.Group(); for (const o of x.flat()) if (o) g.add(o); return g; };
 // Circulateur posé sur un tuyau vertical.
 const pompe = (x: number, y: number, z: number, e = 1) => grp(cyl(0.055 * e, 0.16 * e, M.fonte, x, y, z), cyl(0.06 * e, 0.13 * e, M.noir2, x, y, z + 0.09 * e, 'z'), cyl(0.045 * e, 0.012, M.vert, x, y, z + 0.16 * e, 'z'));
+
+/** Reflets des modèles détaillés (vannes, circulateurs), posés par la vue. */
+let reflets: T.Texture | null = null;
+/** Modèle détaillé (1 = 100 mm) monté sur un tuyau vertical. sens 1 : l'eau monte ; -1 : elle descend ; 0 : modèle déjà vertical. */
+function monter(a: Atelier, sens: 1 | -1 | 0, echelle: number): T.Group {
+  const g = new T.Group(), axe = new T.Group();
+  a.racine.traverse((o) => {
+    const m = (o as T.Mesh).material as T.MeshStandardMaterial | undefined;
+    if (m?.isMeshStandardMaterial) { m.envMap = reflets; m.envMapIntensity = 0.55; }
+  });
+  a.eaux.forEach((m) => { m.visible = false; });
+  a.ecrans.forEach((f) => f(0, 0, true));
+  axe.rotation.z = (sens * Math.PI) / 2; axe.scale.setScalar(0.1 * echelle);
+  axe.add(a.racine); axe.userData.jeter = () => a.dispose(); g.add(axe);
+  return g;
+}
 
 const dessin = {
   varmax([w, h, d]: P3, c: Raccords) {
@@ -239,10 +263,50 @@ export function implanter(lignes: LigneScene[], a: ReglagesScene) {
     x = Math.max(x, pack || solo ? xb + 0.2 : x);
   }
 
+  // Lignes des modules régulation et circulateurs : représentées par les modèles montés sur les réseaux.
+  const reseaux = a.reseaux ?? [];
+  const ligneDe = (id: string): LigneScene | undefined => (id ? actives.find((l) => l.id === id) : undefined);
+  const supprimee = (id: string): boolean => !ligneDe(id);
+  for (const l of actives) if (l.module) vus.add(l.key);
+  if (reseaux.length && !(dep && ret) && !actives.some((l) => /^rubis-s?i-/.test(l.id))) {
+    x = 0.55; dep = [x, 1.95, 0.5]; ret = [x, 1.77, 0.5];
+    textes.push({ t: 'Depuis la chaufferie', p: [x, 2.05, 0.5], doux: 1 });
+  }
+
   // Circuits à vanne 3 voies : départs à prévoir, le module est au tableau.
   const v3 = prendre((id) => /avs75|agu2550/.test(id));
   const n3 = v3 ? Math.min(12, Math.round(v3.qty)) : 0;
-  if (dep && ret && n3) {
+  const montes = dep && ret ? reseaux.slice(0, 8) : [];
+  let finReseaux = 0;
+  if (dep && ret && montes.length) {
+    const D: P3 = dep, R: P3 = ret, z = D[2];
+    // Collecteur haut : les réseaux descendent ; collecteur bas : ils montent.
+    const sens: 1 | -1 = D[1] > 1.45 ? -1 : 1, bout = sens > 0 ? 2.75 : 0;
+    x += 0.25;
+    montes.forEach((r, i) => {
+      const v = VANNE_PAR_ID.get(r.vanne), p = pompeDe(r.pompe);
+      const idV = `reg-van:${r.vanne}`, lv = v && !supprimee(idV) ? ligneDe(idV) : undefined;
+      const lp = p ? actives.find((l) => l.module === 'pompes' && l.id === `pompe:${r.pompe}`) : undefined;
+      // Petits diamètres agrandis : la vanne et son servomoteur restent lisibles dans le local.
+      const k = !v ? 1 : v.dn <= 32 ? 2.2 : v.dn <= 50 ? 1.9 : v.dn <= 80 ? 1.35 : 1, rv = v ? Math.max(0.02, (v.dn / 2000) * k + 0.003) : 0.025;
+      const demi = !v ? 0.14 : 0.1 * k * (v.racc === 'bride' ? 1.97 + v.dn * 0.013 : 1.17 + v.dn * 0.011);
+      const kp = 1.25, demiP = p && lp ? 0.1 * kp * ((p.entraxe || 220) / 200 + 1.25) : 0.1;
+      const ecart = demi + 0.05, moteur = v ? 0.34 * k : 0.12;
+      const xx = x + (sens > 0 ? moteur : ecart), xr = xx + sens * ecart;
+      const yv = D[1] + sens * (demi + 0.08), fait = (y: number): number => y + sens * demi, yp = fait(yv) + sens * (demiP + 0.04);
+      x += ecart + moteur + 0.16;
+      finReseaux = Math.max(xx, xr);
+      fond.push(['tuyau', [[xx, D[1], z], [xx, yv - sens * demi * (lv ? 0.97 : 0), z]], rv, 'rouge'], ['tuyau', [[xx, lv ? fait(yv) : yv, z], [xx, yp - sens * demiP * (lp ? 0.97 : 0), z]], rv, 'orange'], ['tuyau', [[xx, yp + sens * demiP * (lp ? 0.97 : 0), z], [xx, bout, z]], rv, 'orange'],
+        ['tuyau', [[xr, R[1], R[2]], [xr, bout, R[2]]], rv, 'bleu'], ['tuyau', [[xx + sens * (lv ? demi * 0.97 : 0), yv, z], [xr, yv, R[2]]], rv, 'bleu']);
+      if (lv && v) poser(lv, i, [xx, yv, z], () => { const at = construireVanne(v, SERVO_PAR_ID.get(r.servo)); at.ouvrir?.(0.6); return monter(at, sens, k); }, `${v.id}|${r.servo}|${sens}`);
+      else fond.push(['vanne', [xx, yv, z], [xr, yv, R[2]]]);
+      if (lp && p) poser(lp, i, [xx, yp, z], () => monter(construirePompe(p), surTuyauVertical(p) ? 0 : sens, kp), `${p.id}|${sens}`);
+      else fond.push(['vanne', [xx, yp, z], [xx, yp, z]]);
+      textes.push({ t: lv ? r.nom : `${r.nom}, vanne à prévoir`, p: [(xx + xr) / 2, sens > 0 ? bout + 0.08 : 0.2, z + 0.2], ligne: lv?.key });
+    });
+    x = Math.max(x, finReseaux + 0.1);
+  }
+  if (dep && ret && n3 && !montes.length) {
     x += 0.25;
     for (let i = 0; i < n3; i += 1) {
       const xx = x + i * 0.3, h1 = vm ? MUR : 2.4;
@@ -296,8 +360,8 @@ export function implanter(lignes: LigneScene[], a: ReglagesScene) {
     x = xs + 0.15;
   }
   // Collecteur de chauffage, jusqu'au dernier appareil qu'il alimente.
-  if (dep && ret && (nCh || rb)) {
-    const fin = Math.max(XR.length ? XR[nR - 1] - cr[0] * 0.3 : 0, finCh + 0.45, n3 ? finCh + 0.25 + n3 * 0.3 : 0, dep[0] + 0.5);
+  if (dep && ret && (nCh || rb || finReseaux)) {
+    const fin = Math.max(XR.length ? XR[nR - 1] - cr[0] * 0.3 : 0, finCh + 0.45, finReseaux, n3 && !montes.length ? finCh + 0.25 + n3 * 0.3 : 0, dep[0] + 0.5);
     fond.push(['tuyau', [dep, [fin, dep[1], dep[2]]], e, 'rouge'], ['tuyau', [ret, [fin, ret[1], ret[2]]], e, 'bleu']);
     if (!rb) x = Math.max(x, fin);
   }
@@ -368,6 +432,7 @@ export function creerVue(hote: HTMLElement, { choisir }: { choisir: (o: Objet | 
   const cam = new T.PerspectiveCamera(30, 1, 0.1, 80);
   const ctl = new OrbitControls(cam, renderer.domElement);
   Object.assign(ctl, { enableDamping: true, dampingFactor: 0.12, maxPolarAngle: Math.PI / 2 - 0.03, minDistance: 1.2, maxDistance: 30 });
+  { const pm = new T.PMREMGenerator(renderer), piece = new RoomEnvironment(); reflets = pm.fromScene(piece, 0.03).texture; piece.dispose(); pm.dispose(); }
   scene.add(new T.HemisphereLight(0xffffff, 0xb9c3d0, 2));
   const soleil = new T.DirectionalLight(0xffffff, 2.1); soleil.castShadow = true; soleil.shadow.mapSize.set(2048, 2048); soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.02; scene.add(soleil, soleil.target);
   const local = new T.Group(), reseau = new T.Group(), objets = new T.Group(), cadres = new T.Group(); scene.add(local, reseau, objets, cadres);
@@ -376,7 +441,7 @@ export function creerVue(hote: HTMLElement, { choisir }: { choisir: (o: Objet | 
   const calme = matchMedia('(prefers-reduced-motion: reduce)');
   type Anim = { t0: number; ms: number; f: (u: number) => void; fin?: () => void };
   const anims = new Set<Anim>(); let demande = 0;
-  const jeter = (g: T.Object3D): void => { g.traverse((o) => (o as Partial<T.Mesh>).geometry?.dispose()); g.removeFromParent(); };
+  const jeter = (g: T.Object3D): void => { g.traverse((o) => { (o as Partial<T.Mesh>).geometry?.dispose(); (o.userData.jeter as (() => void) | undefined)?.(); }); g.removeFromParent(); };
   const vider = (g: T.Object3D): void => { [...g.children].forEach(jeter); };
   const redessiner = (): void => { if (!demande && !mort) demande = requestAnimationFrame(image); };
   const animer = (ms: number, f: (u: number) => void, fin?: () => void): void => { if (calme.matches) { f(1); fin?.(); redessiner(); return; } anims.add({ t0: performance.now(), ms, f, fin }); redessiner(); };
@@ -430,6 +495,8 @@ export function creerVue(hote: HTMLElement, { choisir }: { choisir: (o: Objet | 
     vider(local); const { large, prof } = plan;
     const sol = boite(large + 0.12, 0.1, prof + 0.12, M.sol, large / 2 - 0.06, -0.05, prof / 2 - 0.06); sol.castShadow = false;
     const fondM = boite(large + 0.12, MUR, 0.12, M.mur, large / 2 - 0.06, MUR / 2, -0.06), cote = boite(0.12, MUR, 1.5, M.mur, -0.06, MUR / 2, 0.75);
+    // Les murs se dessinent avant les tuyaux transparents, sinon ils les voilent.
+    fondM.renderOrder = cote.renderOrder = -1;
     const pts: number[] = []; for (let x = 0; x <= large + 1e-6; x += 0.5) pts.push(x, 0.002, 0, x, 0.002, prof); for (let z = 0; z <= prof + 1e-6; z += 0.5) pts.push(0, 0.002, z, large, 0.002, z);
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
     local.add(sol, fondM, cote, new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0xc4ceda })));

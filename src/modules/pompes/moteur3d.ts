@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { Pompe } from './donnees';
-import type { Atelier, Etiquette } from './outils3d';
-import { construirePompe, vueInitiale } from './pompe3d';
+import type { Atelier, Etiquette, Temperatures } from './outils3d';
 
 export type Mode3D = 'reel' | 'eau' | 'eclate' | 'film';
-export type Reglage3D = { pompes: Pompe[]; mode: Mode3D; q: number; h: number; vitesse: number };
+/** Objet à représenter : pompe, vanne motorisée, sonde... `cle` regroupe les silhouettes identiques pour les vignettes. */
+export type Objet3D = { id: string; cle: string; /** Recul de la vignette, 1 par défaut. */ recul?: number; construire: () => Atelier; vue: (mode?: Exclude<Mode3D, 'film'>) => { a: number; b: number } };
+export type Reglage3D = { objets: Objet3D[]; mode: Mode3D; q: number; h: number; vitesse: number; ouverture?: number; temperatures?: Temperatures };
 
 const PAR_TRAJET = 110;
 const ECHANTILLON = 320;
 const doux = (x: number): number => x * x * (3 - 2 * x);
 
-type Flux = { im: THREE.InstancedMesh; pos: THREE.Vector3[]; nor: THREE.Vector3[]; bin: THREE.Vector3[]; rot: THREE.Quaternion[]; ray: number[]; graine: [number, number, number][]; tete: number; phase: number };
+type Flux = { im: THREE.InstancedMesh; pos: THREE.Vector3[]; nor: THREE.Vector3[]; bin: THREE.Vector3[]; rot: THREE.Quaternion[]; ray: number[]; graine: [number, number, number][]; tete: number; phase: number; part?: (o: number) => number; couleur?: (t: number, o: number, c: THREE.Color) => void };
 type Modele = { a: Atelier; flux: Flux[]; centre0: THREE.Vector3; r0: number; centre1: THREE.Vector3; r1: number; sol0: number; sol1: number; marche: boolean; tete: number };
 
 function fabriquerFlux(a: Atelier): Flux[] {
@@ -20,7 +20,7 @@ function fabriquerFlux(a: Atelier): Flux[] {
     const ray0 = t.rayon(0);
     const geo = new THREE.SphereGeometry(Math.max(0.022, Math.min(0.05, ray0 * 0.14)), 8, 6);
     geo.scale(1, 2.3, 1);
-    const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), n);
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: t.couleur ? 0xffffff : 0x8fdcff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), n);
     im.frustumCulled = false;
     im.renderOrder = 6;
     im.visible = false;
@@ -44,7 +44,7 @@ function fabriquerFlux(a: Atelier): Flux[] {
     const graine = Array.from({ length: n }, (_, i): [number, number, number] => [i / n + Math.random() * 0.006, Math.random() * 6.283, Math.sqrt(Math.random())]);
     const c = new THREE.Color();
     for (let i = 0; i < n; i += 1) im.setColorAt(i, c.setHSL(0.53 + Math.random() * 0.06, 1, 0.55 + Math.random() * 0.25));
-    return { im, pos, nor, bin, rot, ray: pos.map((_, i) => t.rayon(i / ECHANTILLON)), graine, tete: t.tete, phase: 0 };
+    return { im, pos, nor, bin, rot, ray: pos.map((_, i) => t.rayon(i / ECHANTILLON)), graine, tete: t.tete, phase: 0, part: t.part, couleur: t.couleur };
   });
 }
 
@@ -91,7 +91,7 @@ const configurer = (r: THREE.WebGLRenderer): void => {
   r.toneMappingExposure = 1.12;
 };
 
-/** Aperçu animé d'une ou deux pompes. Une seule instance par canevas. */
+/** Aperçu animé d'un ou deux objets. Une seule instance par canevas. */
 export class Moteur3D {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -115,8 +115,10 @@ export class Moteur3D {
   private calme: boolean;
   private balises: HTMLDivElement[] = [];
   private traits = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  private reglage: Reglage3D = { pompes: [], mode: 'reel', q: 0, h: 0, vitesse: 1 };
+  private reglage: Reglage3D = { objets: [], mode: 'reel', q: 0, h: 0, vitesse: 1 };
   private cleModele = '';
+  /** Ouverture affichée de la vanne, rejoint la consigne en douceur. */
+  private o = 0.5;
   private nettoyage: (() => void)[] = [];
   /** Étape du film, pour la légende. */
   onEtape?: (m: Exclude<Mode3D, 'film'>) => void;
@@ -204,14 +206,14 @@ export class Moteur3D {
   }
 
   recentrer(): void {
-    const p = this.reglage.pompes[0];
-    if (p) Object.assign(this.voulu, vueInitiale(p), { zoom: 1 });
+    const p = this.reglage.objets[0];
+    if (p) Object.assign(this.voulu, p.vue(), { zoom: 1 });
     this.libre = false;
     this.aRedessiner = 3;
   }
 
   regler(r: Reglage3D): void {
-    const cle = r.pompes.map((p) => p.id).join('+');
+    const cle = r.objets.map((p) => p.id).join('+');
     const change = cle !== this.cleModele;
     const modeChange = r.mode !== this.reglage.mode;
     this.reglage = r;
@@ -233,8 +235,9 @@ export class Moteur3D {
       this.scene.remove(m.a.racine);
       m.a.dispose();
     }
-    this.modeles = this.reglage.pompes.map((p) => {
-      const a = construirePompe(p);
+    this.modeles = this.reglage.objets.map((p) => {
+      const a = p.construire();
+      a.ouvrir?.(this.o);
       placerPieces(a, 1);
       const u = englober(a);
       placerPieces(a, 0);
@@ -310,10 +313,10 @@ export class Moteur3D {
     }
     if (m !== this.etape) {
       this.etape = m;
-      const p0 = this.reglage.pompes[0];
+      const p0 = this.reglage.objets[0];
       if (p0) {
         // Chemin le plus court vers le nouvel angle.
-        const cible = vueInitiale(p0, m);
+        const cible = p0.vue(m);
         const tour = Math.PI * 2;
         const ecart = (((cible.a - this.voulu.a) % tour) + tour * 1.5) % tour - Math.PI;
         this.voulu.a += ecart;
@@ -329,10 +332,16 @@ export class Moteur3D {
     this.x += (vx - this.x) * k;
     if (Math.abs(vx - this.x) < 0.004) this.x = vx;
     const bougePieces = this.e !== e0;
+    // Vanne : suit la consigne ; le film la fait ouvrir et fermer.
+    const vo = mode === 'film' && !this.calme ? 0.5 - 0.5 * Math.cos(this.filmT * 0.75) : this.reglage.ouverture ?? 0.5;
+    const o0 = this.o;
+    this.o += Math.sign(vo - this.o) * Math.min(Math.abs(vo - this.o), dt * 0.7);
+    const regle = this.o !== o0;
+    if (regle) for (const n of this.modeles) n.a.ouvrir?.(this.o);
     const fosse = this.modeles.some((n) => n.a.cycle);
     if (!this.libre && !this.calme) this.voulu.a += dt * (mode === 'film' ? 0.24 : 0.1) * (mode === 'film' ? 1 : Math.cos(this.temps * 0.35));
     const glisse = Math.abs(this.voulu.a - this.angle.a) + Math.abs(this.voulu.b - this.angle.b) + Math.abs(this.voulu.zoom - this.angle.zoom) > 0.0008;
-    const anime = bougePieces || this.x > 0 || vx > 0 || ve > 0 || fosse || glisse || (!this.libre && !this.calme);
+    const anime = regle || bougePieces || this.x > 0 || vx > 0 || ve > 0 || fosse || glisse || (!this.libre && !this.calme);
     if (!anime && this.aRedessiner <= 0) return;
     this.aRedessiner -= 1;
     this.temps += dt;
@@ -372,13 +381,16 @@ export class Moteur3D {
     const p = new THREE.Vector3();
     const s = new THREE.Vector3(1, 1, 1);
     const mat = new THREE.Matrix4();
+    const teinte = new THREE.Color();
     for (const f of n.flux) {
       const actif = n.marche && (n.tete < 0 || f.tete === n.tete || a.nbTetes === 1);
       const m = f.im.material as THREE.MeshBasicMaterial;
       m.opacity += ((actif ? this.x : 0) * 0.95 - m.opacity) * Math.min(1, dt * 5);
       f.im.visible = m.opacity > 0.02 && this.e < 0.25;
       if (!f.im.visible) continue;
-      if (actif) f.phase = (f.phase + dt * 0.17 * vitesse) % 1;
+      const part = f.part ? f.part(this.o) : 1;
+      if (actif) f.phase = (f.phase + dt * 0.17 * vitesse * (f.part ? 0.35 + 0.65 * part : 1)) % 1;
+      if (part < 0.02) { f.im.visible = false; continue; }
       f.graine.forEach(([u, ang, ray], i) => {
         const t = ((u + f.phase) % 1) * ECHANTILLON;
         const k = Math.min(ECHANTILLON - 1, Math.floor(t));
@@ -386,10 +398,13 @@ export class Moteur3D {
         const tour = ang + t * 0.02;
         p.lerpVectors(f.pos[k], f.pos[k + 1], t - k).addScaledVector(f.nor[k], Math.cos(tour) * r).addScaledVector(f.bin[k], Math.sin(tour) * r);
         const bord = Math.min(1, t / 14, (ECHANTILLON - t) / 14);
-        s.setScalar(Math.max(0.01, bord));
+        // Débit réduit : moins de gouttes sur ce trajet.
+        s.setScalar(part < 1 && ((i * 0.618) % 1) > part ? 0.0001 : Math.max(0.01, bord));
+        if (f.couleur) { f.couleur(t / ECHANTILLON, this.o, teinte); f.im.setColorAt(i, teinte); }
         f.im.setMatrixAt(i, mat.compose(p, q.copy(f.rot[k]), s));
       });
       f.im.instanceMatrix.needsUpdate = true;
+      if (f.couleur && f.im.instanceColor) f.im.instanceColor.needsUpdate = true;
     }
   }
 
@@ -434,6 +449,10 @@ export class Moteur3D {
         if (force <= 0.01) {
           b.style.opacity = '0';
           continue;
+        }
+        if (x.maj) {
+          const t = x.maj(this.o, this.reglage.temperatures ?? { chaud: 80, retour: 50 });
+          if (b.textContent !== t) b.textContent = t;
         }
         x.ancre.getWorldPosition(p).project(this.camera);
         const px = (p.x * 0.5 + 0.5) * w;
@@ -490,12 +509,11 @@ let file: Promise<void> = Promise.resolve();
 let atelier: { r: THREE.WebGLRenderer; s: THREE.Scene; c: THREE.PerspectiveCamera } | undefined;
 let fermeture = 0;
 
-export const vignetteConnue = (p: Pompe): string | undefined => VIGNETTES.get(cleVignette(p));
-const cleVignette = (p: Pompe): string => `${p.forme}-${p.double}-${p.acs ?? ''}-${p.bride}-${p.flotteur ?? ''}`;
+export const vignetteConnue = (p: Objet3D): string | undefined => VIGNETTES.get(p.cle);
 
 /** Petite image 3D d'un modèle, calculée une fois par silhouette, une à la fois. */
-export function vignette(p: Pompe): Promise<string> {
-  const cle = cleVignette(p);
+export function vignette(p: Objet3D): Promise<string> {
+  const { cle } = p;
   const faite = VIGNETTES.get(cle);
   if (faite) return Promise.resolve(faite);
   const tache = file.then(async () => {
@@ -511,11 +529,12 @@ export function vignette(p: Pompe): Promise<string> {
       atelier = { r, s, c: new THREE.PerspectiveCamera(28, 300 / 240, 0.1, 200) };
     }
     const { r, s, c } = atelier;
-    const a = construirePompe(p);
+    const a = p.construire();
+    a.ouvrir?.(0.5);
     a.ecrans.forEach((f) => f(6.2, 4.8, true));
     const b = englober(a);
-    const v = vueInitiale(p);
-    const R = (b.r / Math.tan((14 * Math.PI) / 180)) * 0.98;
+    const v = p.vue();
+    const R = (b.r / Math.tan((14 * Math.PI) / 180)) * 0.98 * (p.recul ?? 1);
     c.position.set(b.c.x + R * Math.sin(v.b) * Math.sin(v.a), b.c.y + R * Math.cos(v.b), b.c.z + R * Math.sin(v.b) * Math.cos(v.a));
     c.lookAt(b.c);
     s.add(a.racine);

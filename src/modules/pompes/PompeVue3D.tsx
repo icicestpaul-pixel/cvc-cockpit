@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Pompe } from './donnees';
-import { Moteur3D, vignette, vignetteConnue, type Mode3D } from './moteur3d';
+import { Moteur3D, vignette, vignetteConnue, type Mode3D, type Objet3D } from './moteur3d';
+import { objetPompe } from './pompe3d';
 
 const MODES: [Mode3D, string][] = [
   ['reel', 'Modèle'],
@@ -51,7 +52,7 @@ export default function PompeVue3D({ pompes, q, h, comparer }: Props): JSX.Eleme
   useEffect(() => {
     // La roue et l'eau accélèrent avec la hauteur demandée.
     const vitesse = Math.max(0.7, Math.min(1.6, 0.6 + Math.sqrt(Math.max(0, h)) * 0.16));
-    moteur.current?.regler({ pompes, mode, q, h, vitesse });
+    moteur.current?.regler({ objets: pompes.map(objetPompe), mode, q, h, vitesse });
   }, [cle, mode, q, h]);
 
   useEffect(() => {
@@ -98,14 +99,16 @@ export default function PompeVue3D({ pompes, q, h, comparer }: Props): JSX.Eleme
 }
 
 /** Image 3D fixe d'un modèle, pour les listes. */
-export function VignettePompe({ pompe }: { pompe: Pompe }): JSX.Element {
-  const [src, setSrc] = useState(() => vignetteConnue(pompe) ?? '');
+export const VignettePompe = ({ pompe }: { pompe: Pompe }): JSX.Element => <Vignette3D objet={objetPompe(pompe)} />;
+
+export function Vignette3D({ objet }: { objet: Objet3D }): JSX.Element {
+  const [src, setSrc] = useState(() => vignetteConnue(objet) ?? '');
   useEffect(() => {
     let actif = true;
-    const connue = vignetteConnue(pompe);
+    const connue = vignetteConnue(objet);
     setSrc(connue ?? '');
-    if (!connue) void vignette(pompe).then((s) => { if (actif) setSrc(s); }, () => undefined);
+    if (!connue) void vignette(objet).then((s) => { if (actif) setSrc(s); }, () => undefined);
     return () => { actif = false; };
-  }, [pompe.id]);
+  }, [objet.cle]);
   return <span className="pmp-vignette">{src && <img src={src} alt="" width={300} height={240} />}</span>;
 }
