@@ -1,10 +1,11 @@
 import type { Product } from '../../core/types';
 import type { GeneratedLine } from '../../core/types';
+import { BOUCHON_HAUT, COEF_HAUT, ajouterBrugman, codeConsoles, estVertical, texteConsoles, type FicheBrugman } from './brugman';
 
-/** Radiateurs Finimetal et robinetterie assortie : compatibilités et règles. Les désignations viennent de Supabase. */
+/** Radiateurs Finimetal et Brugman, et robinetterie assortie : compatibilités et règles. Les désignations viennent de Supabase. */
 export type Marque = 'F' | 'C' | 'D' | 'O' | 'G';
-/** E : insert intégré entraxe 50. L : latéral 15/21. C : central 15/21 entraxe 50, sans insert. */
-export type Raccordement = 'E' | 'L' | 'C';
+/** E : insert intégré entraxe 50. L : latéral 15/21. C : central 15/21 entraxe 50, sans insert. M : central 3/4" mâle entraxe 50, sans insert. */
+export type Raccordement = 'E' | 'L' | 'C' | 'M';
 /** e : équerre, d : droit, i : équerre inversé. */
 export type Forme = 'e' | 'd' | 'i';
 export type Regime = '75' | '55' | '45';
@@ -29,7 +30,8 @@ export const NIVEAUX: Record<Niveau, string> = {
 export const RACCORDEMENTS: Record<Raccordement, string> = {
   E: 'Insert intégré, entraxe 50',
   L: 'Latéral 15/21',
-  C: 'Central, entraxe 50',
+  C: 'Central 1/2", entraxe 50',
+  M: 'Central 3/4", entraxe 50',
 };
 export const FORMES: Record<Forme, string> = {
   e: 'Équerre',
@@ -38,7 +40,9 @@ export const FORMES: Record<Forme, string> = {
 };
 export const REGIMES: [Regime, string][] = [['75', '75/65'], ['55', '55/45'], ['45', '45/35']];
 export const GAMMES: [Gamme, string][] = [['reggane', 'Reggane 3010'], ['t6', 'T6 3010'], ['vert', 'Verticaux'], ['deco', 'Chorus Décli’c'], ['sdb', 'Sèche-serviettes'], ['lamella', 'Lamella']];
-export type Gamme = 'reggane' | 't6' | 'vert' | 'deco' | 'sdb' | 'lamella';
+export type Gamme = 'reggane' | 't6' | 'vert' | 'deco' | 'sdb' | 'lamella' | 'casual' | 'centric' | 'verti';
+export type Fabricant = 'Finimetal' | 'Brugman';
+export const fabricantDe = (m: Modele): Fabricant => m.fab ?? 'Finimetal';
 export const TUBES: [string, string][] = [['', 'À prévoir à part'], ['fini-racmc16', 'Multicouche 16 x 2'], ['fini-racmc20', 'Multicouche 20 x 2'], ['fini-racper12', 'PER 10/12'], ['fini-racper16', 'PER 13/16'], ['fini-racper20', 'PER 16/20'], ['fini-s11102', 'Cuivre 10/12'], ['fini-s11103', 'Cuivre 12/14'], ['fini-s11105', 'Cuivre 14/16'], ['fini-s11106', 'Cuivre 16/18']];
 
 /** kit : tête comprise. kit+ : tête et retour compris. lot : pièces par conditionnement. */
@@ -137,7 +141,7 @@ export const ROBINETTERIE: Record<string, Piece> = {
   'fini-s11106': { m: 'F', role: 'raccord', fix: '', lot: 2 },
 };
 
-export const OFFRE: Record<Raccordement, Record<Marque, Offre>> = {
+const OFFRE_BASE: Record<Exclude<Raccordement, 'M'>, Record<Marque, Offre>> = {
   E: {
     F: { tetes: ['fini-trvfin2'], e: ['fini-vanhe', 'fini-s10007'], d: ['fini-vanhd', 'fini-s10005'] },
     C: { tetes: ['comap-r100100', 'comap-r110100'], e: ['comap-965206-af'], d: ['comap-960206-af'] },
@@ -161,7 +165,14 @@ export const OFFRE: Record<Raccordement, Record<Marque, Offre>> = {
   },
 };
 
-export const COMPAT: Record<Raccordement, Record<Marque, [Niveau, string]>> = {
+const isolement = (o: Offre): Offre => ({ tetes: [], e: o.e, d: o.d });
+/** M : seuls les robinets d'isolement 3/4" entraxe 50 s'y montent, sans tête. */
+export const OFFRE: Record<Raccordement, Record<Marque, Offre>> = {
+  ...OFFRE_BASE,
+  M: { F: isolement(OFFRE_BASE.E.F), C: isolement(OFFRE_BASE.E.C), D: isolement(OFFRE_BASE.E.D), O: isolement(OFFRE_BASE.E.O), G: isolement(OFFRE_BASE.E.G) },
+};
+
+const COMPAT: Record<Exclude<Raccordement, 'M'>, Record<Marque, [Niveau, string]>> = {
   E: {
     F: ['ok', 'Tête et robinets d’isolement prévus par Finimetal pour ces radiateurs (p. 53, 55 et 158).'],
     C: ['ok', 'Finimetal cite les têtes Senso et Sensity (p. 53 et 54). Modules Comap : 3/4" Eurocône femelle côté radiateur, entraxe 50.'],
@@ -185,6 +196,20 @@ export const COMPAT: Record<Raccordement, Record<Marque, [Niveau, string]>> = {
   },
 };
 
+const memeTexte = (v: [Niveau, string]): Record<Marque, [Niveau, string]> => ({ F: v, C: v, D: v, O: v, G: v });
+const INSERT_BRUGMAN = 'Brugman annonce un insert compatible avec les têtes M30 x 1,5 et deux sorties 3/4" mâles Eurocône à entraxe 50, sans citer de marque.';
+const LATERAL_BRUGMAN: [Niveau, string] = ['dim', 'Orifices 1/2" femelles du radiateur, raccords mâles 1/2" côté robinetterie. Compatible par les filetages, sans marque citée par Brugman.'];
+const COMPAT_BRUGMAN: Record<Raccordement, Record<Marque, [Niveau, string]>> = {
+  E: { ...memeTexte(['dim', INSERT_BRUGMAN]), G: ['conf', `${INSERT_BRUGMAN} Giacomini réserve ces têtes à ses robinets série H : à faire confirmer.`] },
+  L: memeTexte(LATERAL_BRUGMAN),
+  C: memeTexte(['dim', 'Deux orifices 1/2" femelles à entraxe 50 en bas au centre (type 10, p. 30). Compatible par les cotes, sans marque citée par Brugman.']),
+  M: memeTexte(['conf', 'Le manuel donne deux sorties 3/4" mâles à entraxe 50 sans préciser le cône. Isolement seulement : pas de tête possible sur cette sortie. À faire confirmer par Brugman.']),
+};
+/** Niveau de compatibilité entre le radiateur et la marque de robinetterie. */
+export function compatDe(c: Raccordement, marque: Marque, fab: Fabricant): [Niveau, string] {
+  return fab === 'Brugman' || c === 'M' ? COMPAT_BRUGMAN[c][marque] : COMPAT[c][marque];
+}
+
 export type Taille = {
   code: string; ref: string; h: number; l: number; type: string; nom: string; page: string;
   p75: number; p55: number; p45: number; n: number; elec: number; ok: boolean;
@@ -202,8 +227,17 @@ export type Taille = {
   soufflant?: boolean;
   /** Type de raccordement lu dans le catalogue (lateral, central_50…). */
   raccordement?: string;
+  /** Raccordements possibles quand ils dépendent de la taille ou du type (Brugman). */
+  c?: Raccordement[];
+  /** Contenance en eau, en litres. */
+  litres?: number;
+  /** Distance du mur à la façade et du mur à l'axe des raccords, en mm. */
+  saillie?: string; axe?: string;
+  /** Préréglage de l'insert en 75/65/20 à 100 mbar. 0 : hors de la plage de l'insert. */
+  prereglage?: number;
 };
-export type Modele = { nom: string; gamme: Gamme; c: Raccordement[]; aVerifier: boolean; tailles: Taille[]; tubes?: number };
+export type Modele = { nom: string; gamme: Gamme; c: Raccordement[]; aVerifier: boolean; tailles: Taille[]; tubes?: number; fab?: Fabricant; fiche?: FicheBrugman };
+export const raccordementsTaille = (m: Modele, k?: Taille): Raccordement[] => k?.c ?? m.c;
 
 export type CatalogueRadiateurs = {
   modeles: Modele[];
@@ -285,6 +319,9 @@ export function construireCatalogue(
     if (tubes && m.tubes === undefined) m.tubes = tubes;
     ajouter(r, 'Finimetal', [p75 ? `${p75} W en 75/65/20` : '', k.elec ? `${k.elec} W électriques` : '', 'blanc RAL 9016'].filter(Boolean).join(', '));
   }
+  const brugman: Modele[] = [];
+  ajouterBrugman(brugman, tailles, produits);
+  for (const m of brugman) modeles.set(m.nom, m);
   for (const m of modeles.values()) m.tailles.sort((x, y) => x.type.localeCompare(y.type) || x.h - y.h || x.l - y.l);
   // Robinetterie, accessoires et fixations : toutes les références du catalogue pour que le pack puisse les chiffrer.
   for (const [fabricant, lignes] of robinetterie) for (const r of lignes) if (r.code) ajouter(r, fabricant, '');
@@ -335,7 +372,7 @@ export function tetesDe(r: ChoixRadiateur): string[] {
   return estKit(r.corps) || fix === 'sans' ? [] : OFFRE[r.c][r.marque].tetes.filter((t) => ROBINETTERIE[t].fix === fix);
 }
 /** Sortie 3/4" Eurocône documentée : les raccords de tube Finimetal s'y montent. */
-export const sortieEurocone = (r: ChoixRadiateur): boolean => r.marque !== '' && (r.c === 'E' || (r.c === 'C' && r.marque !== 'D' && r.marque !== 'F'));
+export const sortieEurocone = (r: ChoixRadiateur): boolean => r.marque !== '' && (r.c === 'E' || r.c === 'M' || (r.c === 'C' && r.marque !== 'D' && r.marque !== 'F'));
 
 /** Remplace toute option qui n'existe pas pour ce radiateur par la première valable. */
 export function normaliser(x: Partial<ChoixRadiateur>, cat: CatalogueRadiateurs): ChoixRadiateur {
@@ -346,7 +383,10 @@ export function normaliser(x: Partial<ChoixRadiateur>, cat: CatalogueRadiateurs)
   r.modele = m.nom;
   if (!t || t.m !== m) r.code = m.tailles[0].code;
   r.qty = Math.min(999, Math.max(1, Math.round(r.qty || 1)));
-  if (m.c.length === 0) { r.c = ''; r.marque = ''; } else if (r.c === '' || !m.c.includes(r.c)) r.c = m.c[0];
+  const possibles = raccordementsTaille(m, cat.tailles.get(r.code)?.k);
+  if (possibles.length === 0) { r.c = ''; r.marque = ''; } else if (r.c === '' || !possibles.includes(r.c)) r.c = possibles[0];
+  // Raccordement par le haut (Brugman vertical) : toujours par les orifices des extrémités.
+  if (estVertical(m) && r.opts?.haut) r.c = 'L';
   if (r.marque && r.c) {
     const o = OFFRE[r.c][r.marque];
     if (!o[r.forme]) r.forme = 'e';
@@ -372,10 +412,11 @@ export function normaliser(x: Partial<ChoixRadiateur>, cat: CatalogueRadiateurs)
           .map(([code, v]) => [code, Math.max(0, Math.round(v))]),
       )
     : undefined;
-  r.ral = typeof r.ral === 'string' ? r.ral : '';
+  r.ral = typeof r.ral === 'string' && !m.fiche?.blancSeul ? r.ral : '';
   r.ralTxt = typeof r.ralTxt === 'string' ? r.ralTxt : '';
   r.opts = r.opts && typeof r.opts === 'object' ? r.opts : {};
   r.dia = r.dia === '3/8' || r.dia === '3/4' ? r.dia : '1/2';
+  if (r.c === 'E' || r.c === 'M') r.dia = '1/2';
   r.robMode = r.robMode === 'MAN' || r.robMode === 'NON' ? r.robMode : 'TH';
   if (r.robMode === 'NON' && r.marque) { r.marque = ''; r.corps = ''; r.tete = ''; }
   if (r.marque && r.robMode === 'MAN') r.tete = '-';
@@ -400,6 +441,13 @@ export function fixationsRadiateur(r: ChoixRadiateur, cat: CatalogueRadiateurs):
   if (!t) return [];
   const { k, m } = t;
   const out: FixationRadiateur[] = [];
+  if (fabricantDe(m) === 'Brugman') {
+    const fournies = m.fiche?.consolesFournies ?? false;
+    return [{
+      id: 'R_BRUG', titre: fournies ? 'Consoles livrées avec le radiateur' : 'Consoles à commander à part', texte: texteConsoles(m, k),
+      supports: ['MUR'], ok: true, inclus: fournies || undefined, pieces: fournies ? [] : [[codeConsoles(k.type, k.h), 1]],
+    }];
+  }
   const ajouter = (f: Omit<FixationRadiateur, 'ok' | 'raison'>): void => {
     const manque = f.pieces.filter(([c]) => !cat.produits.has(c)).map(([c]) => c);
     out.push({ ...f, ok: manque.length === 0, raison: manque.length ? `Référence ${manque.join(', ')} absente du catalogue` : undefined });
@@ -508,6 +556,11 @@ export function optionsRadiateur(r: ChoixRadiateur, cat: CatalogueRadiateurs): O
   if (!t) return [];
   const o: OptionRadiateur[] = [];
   const prod = (c: string): boolean => cat.produits.has(c);
+  if (fabricantDe(t.m) === 'Brugman') {
+    if (!estVertical(t.m)) return [];
+    const bouchon = t.k.type !== '10';
+    return [{ k: 'haut', t: `Raccordement par le haut${bouchon ? ' avec le bouchon 13911990010' : ''} : puissance réduite jusqu’à 15 %`, code: bouchon ? BOUCHON_HAUT : undefined, q: 1, parRad: true }];
+  }
   if (!estLamella(t.m)) {
     if (prod('fini-kitrehab60')) o.push({ k: 'rehab', t: 'Kit de réhabilitation (raccordement réglable 60 à 158 mm)', code: 'fini-kitrehab60', l: 'Kit de réhabilitation bitube', q: 1, parRad: true });
     if (prod('fini-fesch00zg')) o.push({ k: 'cle', t: 'Clé à purge', code: 'fini-fesch00zg', l: 'Clé à purge', q: 1 });
@@ -525,6 +578,11 @@ export function kitOptions(r: ChoixRadiateur, cat: CatalogueRadiateurs): PieceKi
   return out;
 }
 
+/** Part de la puissance du manuel réellement disponible selon le raccordement choisi. */
+export function coefPuissance(r: ChoixRadiateur, m: Modele): number {
+  return estVertical(m) && r.opts?.haut ? COEF_HAUT : 1;
+}
+
 export type PieceKit = { code: string; n: number; lot: number };
 /** Toutes les pièces d'un radiateur : radiateur, tête, corps, retour, raccords, bouchons. */
 export function kit(x: ChoixRadiateur, cat: CatalogueRadiateurs): PieceKit[] {
@@ -540,7 +598,8 @@ export function kit(x: ChoixRadiateur, cat: CatalogueRadiateurs): PieceKit[] {
     if (r.tube) out.push({ code: r.tube, n: 2, lot: ROBINETTERIE[r.tube].lot });
   }
   // Insert intégré utilisé en latéral : 2 bouchons pleins sur les orifices du bas (p. 53 et 159).
-  if (r.c === 'L' && cat.tailles.get(r.code)?.m.c.includes('E')) out.push({ code: 'fini-g00um0000a', n: 2, lot: 1 });
+  const mod = cat.tailles.get(r.code)?.m;
+  if (r.c === 'L' && mod && fabricantDe(mod) === 'Finimetal' && mod.c.includes('E')) out.push({ code: 'fini-g00um0000a', n: 2, lot: 1 });
   return out;
 }
 const giacominiAConfirmer = (r: ChoixRadiateur): boolean => r.c === 'E' && r.marque === 'G' && r.tete.startsWith('giacomini-');
@@ -567,7 +626,7 @@ export function genererRadiateurs(liste: ChoixRadiateur[], cat: CatalogueRadiate
       const s = sommes.get(k.code) ?? { n: 0, pieces: new Map<string, number>(), note: '' };
       s.n += k.n;
       if (k.code === r.code && r.piece.trim()) s.pieces.set(r.piece.trim(), (s.pieces.get(r.piece.trim()) ?? 0) + k.n);
-      if (k.code === r.tete && giacominiAConfirmer(r)) s.note = 'À confirmer par Giacomini sur un insert intégré Finimetal.';
+      if (k.code === r.tete && giacominiAConfirmer(r)) s.note = 'À confirmer par Giacomini sur un insert intégré.';
       if (k.code === 'fini-g00um0000a') s.note = 'Raccordement latéral : remplace les bouchons des 2 orifices du bas.';
       sommes.set(k.code, s);
     }
@@ -578,12 +637,15 @@ export function genererRadiateurs(liste: ChoixRadiateur[], cat: CatalogueRadiate
   }));
 }
 export const puissanceTotale = (liste: ChoixRadiateur[], cat: CatalogueRadiateurs): number =>
-  liste.reduce((t, e) => { const r = normaliser(e, cat); const k = cat.tailles.get(r.code)?.k; return t + (k ? k.p75 * r.qty : 0); }, 0);
+  liste.reduce((t, e) => { const r = normaliser(e, cat); const e2 = cat.tailles.get(r.code); return t + (e2 ? e2.k.p75 * coefPuissance(r, e2.m) * r.qty : 0); }, 0);
 
 export function alertesRadiateurs(liste: ChoixRadiateur[], cat: CatalogueRadiateurs): string[] {
   const rs = liste.map((e) => normaliser(e, cat));
   const out: string[] = [];
-  if (rs.some(giacominiAConfirmer)) out.push('Têtes Giacomini sur un insert intégré Finimetal : fais confirmer l’association par Giacomini, ou prends la tête TRVFIN2.');
+  if (rs.some(giacominiAConfirmer)) out.push('Têtes Giacomini sur un insert intégré : fais confirmer l’association par Giacomini, ou prends la tête TRVFIN2.');
+  const inserts = [...new Set(rs.filter((r) => { const m = cat.tailles.get(r.code)?.m; return r.c === 'L' && m?.fab === 'Brugman' && m.c.includes('E'); }).map((r) => r.modele))];
+  if (inserts.length) out.push(`${inserts.join(', ')} en raccordement latéral : prévois deux bouchons 3/4" pour les sorties basses, le manuel Brugman ne donne pas leur code.`);
+  if (rs.some((r) => r.c === 'M' && r.marque)) out.push('Brugman vertical sur la sortie centrale 3/4" : robinets d’isolement seulement, à faire confirmer par Brugman. Pour une tête thermostatique, choisis les orifices 1/2" des extrémités.');
   const noms = [...new Set(rs.filter((r) => r.marque && cat.tailles.get(r.code)?.m.aVerifier).map((r) => r.modele))];
   if (noms.length) out.push(`${noms.join(', ')} : le catalogue ne montre pas clairement les deux orifices à utiliser. Vérifie le raccordement avant de commander.`);
   return out;

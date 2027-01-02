@@ -1,17 +1,25 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  COMPAT, FORMES, MARQUES, NIVEAUX, OFFRE, RADIATEUR_DEFAUT, ROBINETTERIE, SUPPORTS,
-  fixationActive, fixationsRadiateur, kit, kitFixation, kitOptions, normaliser, optionsRadiateur, puissanceTotale,
+  FORMES, MARQUES, NIVEAUX, OFFRE, RADIATEUR_DEFAUT, ROBINETTERIE, SUPPORTS,
+  coefPuissance, compatDe, fabricantDe, fixationActive, fixationsRadiateur, kit, kitFixation, kitOptions, normaliser, optionsRadiateur, puissanceTotale, raccordementsTaille,
   tetesDe,
-  type CatalogueRadiateurs, type ChoixRadiateur, type DiametreRob, type FixationRadiateur, type Forme, type Marque,
-  type Modele, type ModeRobinet, type SupportRadiateur, type Taille,
+  type CatalogueRadiateurs, type ChoixRadiateur, type DiametreRob, type Fabricant, type FixationRadiateur, type Forme, type Marque,
+  type Modele, type ModeRobinet, type Raccordement, type SupportRadiateur, type Taille,
 } from './regles';
+import { MarqueLogo } from '../../MarqueLogo';
+import { COLLECTIONS_BRUGMAN, ORDRE_BRUGMAN, estVertical, type CollectionBrugman } from './brugman';
 import RadiateurVue3D from './RadiateurVue3D';
 import type { Params3D, VueCamera } from './radiateur3d';
 import './radiateurs.css';
 
 type Props = {
+  fab: Fabricant;
+  /** Radiateur à ouvrir tout de suite, venu de la liste d'une autre marque. */
+  initial?: ChoixRadiateur;
+  onMarque: () => void;
+  /** Modifier ou reprendre un radiateur d'une autre marque. */
+  onAutreMarque: (r: ChoixRadiateur, fab: Fabricant) => void;
   cat: CatalogueRadiateurs;
   liste: ChoixRadiateur[];
   /** codes : références touchées, dont la quantité revient au calcul automatique. */
@@ -25,7 +33,11 @@ type Entree = { k: Taille; m: Modele };
 type UI = {
   mode: 'W' | 'PIECE';
   w: string; surf: string; plaf: string; iso: string;
-  gamme: 'ALL' | 'reggane' | 'lamella';
+  gamme: 'ALL' | 'reggane' | 'lamella' | CollectionBrugman;
+  /** Modèle Brugman retenu dans la collection, vide pour tous. */
+  sous: string;
+  /** Raccordement Brugman choisi à la main, vide pour celui du modèle. */
+  racc: Raccordement | '';
   manuel: boolean;
   lmax: string; hmax: string; pmax: string; ent: string;
   cotes: boolean;
@@ -33,7 +45,7 @@ type UI = {
 };
 const UI_DEPART: UI = {
   mode: 'W', w: '', surf: '20', plaf: '2.5', iso: '40',
-  gamme: 'ALL', manuel: false,
+  gamme: 'ALL', sous: '', racc: '', manuel: false,
   lmax: '', hmax: '', pmax: '', ent: '',
   cotes: true, vue: { v: 'FACE', n: 0 },
 };
@@ -41,7 +53,16 @@ const UI_DEPART: UI = {
 const fr = (n: number, d = 0): string => (Number.isFinite(n) ? n.toLocaleString('fr-FR', { maximumFractionDigits: d }) : '—');
 const num = (s: string): number => parseFloat(String(s).replace(',', '.')) || 0;
 const EP_PANNEAU: Record<string, number> = { '10': 61, '11': 61, '21': 80, '22': 105, '32': 105, '33': 166 };
-const PANNEAUX: Record<string, number> = { '10': 1, '11': 1, '20': 2, '21': 2, '22': 2, '32': 3, '33': 3 };
+const PANNEAUX: Record<string, number> = { '10': 1, '11': 1, '20': 2, '21': 2, '22': 2, '30': 3, '32': 3, '33': 3 };
+const AILETTES: Record<string, number> = { '10': 0, '20': 0, '30': 0, '11': 1, '21': 1, '22': 2, '33': 3 };
+const moyenne = (t: string | undefined): number => { const v = (t ?? '').split(' à ').map(num); return v.reduce((a, b) => a + b, 0) / v.length; };
+/** Brouillon de départ : un Compact 4 type 22 avec ses consoles. */
+const DEPART_BRUGMAN: ChoixRadiateur = { ...RADIATEUR_DEFAUT, modele: 'Brugman Compact 4', code: 'brug-c4-22-600-1000', fixation: 'R_BRUG' };
+/** Nom court d'un raccordement Brugman. */
+const nomRaccordement = (c: Raccordement, m: Modele): string =>
+  c === 'E' ? (m.fiche?.sortie === 'droite' ? 'En bas à droite, 3/4"' : 'En bas au centre, 3/4"')
+    : c === 'L' ? (estVertical(m) ? 'Extrémités, 1/2"' : 'Latéral, 1/2"')
+      : c === 'C' ? 'En bas au centre, 1/2"' : 'En bas au centre, 3/4"';
 const REGIMES: [number, number][] = [[75, 65], [70, 50], [55, 45], [45, 35]];
 const MARQUES_UI: [Marque, string][] = [['G', 'Giacomini'], ['D', 'Danfoss'], ['O', 'Oventrop'], ['C', 'Comap']];
 const DIA: DiametreRob[] = ['3/8', '1/2', '3/4'];
@@ -52,7 +73,7 @@ const genreDe = (m: Modele): 'panneau' | 'lamella' => (m.gamme === 'lamella' ? '
 const epDe = (m: Modele, k: Taille): number =>
   k.profondeur || (genreDe(m) === 'lamella' ? Number(/ép\. (65|95|120) mm/.exec(m.nom)?.[1]) || 95 : EP_PANNEAU[k.type] ?? 100);
 const elementsDe = (k: Taille): number => k.elements || Math.max(6, Math.round((k.l - 4) / 30));
-const entraxeDe = (m: Modele, k: Taille): number => (genreDe(m) === 'panneau' ? k.h - 54 : Math.max(100, k.h - 97));
+const entraxeDe = (m: Modele, k: Taille): number => (estVertical(m) ? 50 : genreDe(m) === 'panneau' ? k.h - 54 : Math.max(100, k.h - 97));
 const panneauxDe = (k: Taille): number => PANNEAUX[k.type] ?? 1;
 const penteDe = (k: Taille): number => k.n || 1.3;
 const puissanceA = (k: Taille, dt: number): number => (k.p75 ? k.p75 * Math.pow(dt / 50, penteDe(k)) : 0);
@@ -71,6 +92,8 @@ type Prop = {
 };
 
 type Index = {
+  /** Tailles Brugman par nom de modèle. */
+  brug: Map<string, Entree[]>;
   regTypes: string[];
   regH: (type: string) => number[];
   regL: (type: string, h: number) => Entree[];
@@ -84,8 +107,9 @@ type Index = {
 function construireIndex(cat: CatalogueRadiateurs): Index {
   const reg: Entree[] = [];
   const lam: Entree[] = [];
+  const brug = new Map<string, Entree[]>();
   for (const { k, m } of cat.tailles.values()) {
-    if (m.gamme === 'reggane') reg.push({ k, m });
+    if (m.fab === 'Brugman') { const t = brug.get(m.nom); if (t) t.push({ k, m }); else brug.set(m.nom, [{ k, m }]); } else if (m.gamme === 'reggane') reg.push({ k, m });
     else if (m.gamme === 'lamella') lam.push({ k, m });
   }
   const tri = (a: Entree, b: Entree): number => a.k.h - b.k.h || a.k.l - b.k.l;
@@ -94,6 +118,7 @@ function construireIndex(cat: CatalogueRadiateurs): Index {
   const uniq = (v: number[]): number[] => [...new Set(v)].sort((a, b) => a - b);
   const regTypes = uniq(reg.map((e) => Number(e.k.type)).filter((n) => Number.isFinite(n))).map(String);
   return {
+    brug,
     regTypes,
     regH: (type) => uniq(reg.filter((e) => e.k.type === type).map((e) => e.k.h)),
     regL: (type, h) => reg.filter((e) => e.k.type === type && e.k.h === h).sort((a, b) => a.k.l - b.k.l),
@@ -135,9 +160,10 @@ function roleDe(code: string, codeRad: string): string {
   }
 }
 
-export default function RadiateursConfigurator({ cat, liste, onChange, onHome, onDemande, onDevis }: Props): JSX.Element {
-  const [brouillon, setBrouillon] = useState<ChoixRadiateur>(() => normaliser(RADIATEUR_DEFAUT, cat));
-  const [ui, setUi] = useState<UI>(UI_DEPART);
+export default function RadiateursConfigurator({ fab, initial, onMarque, onAutreMarque, cat, liste, onChange, onHome, onDemande, onDevis }: Props): JSX.Element {
+  const brugman = fab === 'Brugman';
+  const [brouillon, setBrouillon] = useState<ChoixRadiateur>(() => normaliser(initial ?? (brugman ? DEPART_BRUGMAN : RADIATEUR_DEFAUT), cat));
+  const [ui, setUi] = useState<UI>({ ...UI_DEPART, manuel: Boolean(initial), racc: initial?.c ?? '' });
   const [erreur3D, setErreur3D] = useState<string | null>(null);
   const index = useMemo(() => construireIndex(cat), [cat]);
 
@@ -155,21 +181,23 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
     const best = new Map<string, Prop>();
     const parHauteur = new Map<string, Prop>();
     for (const { k, m } of cat.tailles.values()) {
+      if (fabricantDe(m) !== fab) continue;
       const genre = genreDe(m);
       if (genre !== 'panneau' && genre !== 'lamella') continue;
+      if (brugman && ((ui.gamme !== 'ALL' && m.gamme !== ui.gamme) || (ui.sous && m.nom !== ui.sous))) continue;
       if (ui.gamme === 'reggane' && genre !== 'panneau') continue;
       if (ui.gamme === 'lamella' && genre !== 'lamella') continue;
-      if (genre === 'panneau' && m.gamme !== 'reggane') continue;
+      if (!brugman && genre === 'panneau' && m.gamme !== 'reggane') continue;
       const p50 = k.p75;
-      const p = puissanceA(k, dt);
+      const p = puissanceA(k, dt) * coefPuissance(r0, m);
       if (!p50 || p < un) continue;
       const ep = epDe(m, k), ent = entraxeDe(m, k);
       const reelH = genre === 'lamella' ? k.h - 3 : k.h;
       if ((lim.L && k.l > lim.L) || (lim.H && reelH > lim.H) || (lim.ep && ep > lim.ep)) continue;
-      if (lim.ent && Math.abs(ent - lim.ent) > 5) continue;
+      if (lim.ent && (estVertical(m) || Math.abs(ent - lim.ent) > 5)) continue;
       const marge = (p / un - 1) * 100;
       const note = marge + (k.kg ?? 15) * 0.25;
-      const clef = genre === 'panneau' ? `R${k.type}` : `L${ep}`;
+      const clef = brugman ? (ui.sous ? k.type : m.nom) : genre === 'panneau' ? `R${k.type}` : `L${ep}`;
       const prop: Prop = {
         code: k.code, m, k, genre, p, ep, elements: elementsDe(k), marge, note,
       };
@@ -179,7 +207,14 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
       const bh = parHauteur.get(ch);
       if (!bh || note < bh.note) parHauteur.set(ch, prop);
     }
-    const res = [...best.values()].sort((a, b) => a.note - b.note);
+    const parCollection = new Map<string, number>();
+    const res = [...best.values()].sort((a, b) => a.note - b.note).filter((x) => {
+      // Toutes collections : deux modèles au plus par collection Brugman, pour comparer sans noyer.
+      if (!brugman || ui.gamme !== 'ALL') return true;
+      const n = (parCollection.get(x.m.gamme) ?? 0) + 1;
+      parCollection.set(x.m.gamme, n);
+      return n <= 2;
+    });
     if (res.length < 4) {
       for (const x of [...parHauteur.values()].sort((a, b) => a.note - b.note)) {
         if (res.length >= 4) break;
@@ -195,18 +230,23 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
       }
     }
     return res.sort((a, b) => a.note - b.note);
-  }, [cat, ui.gamme, total, un, dt, T, lim.L, lim.H, lim.ep, lim.ent]);
+  }, [cat, fab, ui.gamme, ui.sous, r0.opts?.haut, total, un, dt, T, lim.L, lim.H, lim.ep, lim.ent]);
 
   // Sélection automatique tant que l'utilisateur n'a pas choisi un modèle à la main.
-  const codeEffectif = !ui.manuel && propositions.length ? propositions[0].code : r0.code;
-  const base: ChoixRadiateur = { ...r0, code: codeEffectif };
+  const conseil = !ui.manuel && propositions.length ? propositions[0] : null;
+  const base: ChoixRadiateur = {
+    ...r0,
+    ...(conseil ? { code: conseil.code, modele: conseil.m.nom } : {}),
+    // Brugman : raccordement d'origine du modèle tant que l'utilisateur n'en a pas choisi un autre.
+    c: brugman ? ui.racc : r0.c,
+  };
   const r = normaliser(base, cat);
   const entree = cat.tailles.get(r.code);
   if (!entree) {
     return (
       <div className="radx">
-        <div className="radx-barre"><button type="button" className="radx-btn radx-btn-gris" onClick={onHome}>← Accueil</button></div>
-        <div className="radx-card"><p className="radx-discret">Radiateurs Finimetal absents de la base.</p></div>
+        <div className="radx-barre"><button type="button" className="radx-btn radx-btn-gris" onClick={onMarque}>← Marques</button></div>
+        <div className="radx-card"><p className="radx-discret">Radiateurs {fab} absents de la base.</p></div>
       </div>
     );
   }
@@ -214,13 +254,15 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
   const genre = genreDe(m);
   const ep = epDe(m, k), ent = entraxeDe(m, k);
   const elements = elementsDe(k);
-  const p = T ? puissanceA(k, dt) : puissanceA(k, 50);
-  const p50 = k.p75;
+  const coef = coefPuissance(r, m);
+  const vertical = estVertical(m);
+  const p = (T ? puissanceA(k, dt) : puissanceA(k, 50)) * coef;
+  const p50 = k.p75 * coef;
   const couvre = T ? p >= un : true;
   const enCours = r.id !== '' && liste.some((e) => e.id === r.id);
   const nomProduit = (code: string): string => cat.produits.get(code)?.designation ?? code;
   const refProduit = (code: string): string => cat.produits.get(code)?.reference ?? '';
-  const maj = (patch: Partial<ChoixRadiateur>): void => setBrouillon((d) => normaliser({ ...d, ...patch }, cat));
+  const maj = (patch: Partial<ChoixRadiateur>): void => setBrouillon(normaliser({ ...r, ...patch }, cat));
 
   // ---- Besoin ----
   const setBesoin = (patch: Partial<UI>): void => setUi((u) => ({ ...u, ...patch }));
@@ -237,12 +279,12 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
   const choisirAuto = (e: Entree | undefined, manuel = true): void => {
     if (!e) return;
     setUi((u) => ({ ...u, manuel }));
-    setBrouillon((d) => normaliser({ ...d, code: e.k.code, modele: e.m.nom }, cat));
+    setBrouillon(normaliser({ ...r, code: e.k.code, modele: e.m.nom, c: brugman ? ui.racc : r.c }, cat));
   };
   const couvrante = (listeE: Entree[]): Entree | undefined => {
     if (!listeE.length) return undefined;
     if (!total || !T) return listeE.reduce((a, b) => (Math.abs(b.k.l - k.l) < Math.abs(a.k.l - k.l) ? b : a));
-    return listeE.find((e) => puissanceA(e.k, dt) >= un) ?? listeE[listeE.length - 1];
+    return listeE.find((e) => puissanceA(e.k, dt) * coefPuissance(r0, e.m) >= un) ?? listeE[listeE.length - 1];
   };
   const ajusterReg = (type: string, h: number, l?: number): void => {
     const ls = index.regL(type, h);
@@ -253,6 +295,26 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
     const ls = index.lamEl(epC, h);
     if (!ls.length) return;
     choisirAuto(el !== undefined ? ls.find((e) => elementsDe(e.k) === el) ?? ls[0] : couvrante(ls));
+  };
+  // Brugman : même modèle, type et hauteur les plus proches, longueur qui couvre le besoin.
+  const proche = (v: number[], x: number): number => v.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a), v[0]);
+  const ajusterBrug = (nom: string, type: string, h: number): void => {
+    const du = index.brug.get(nom) ?? [];
+    if (!du.length) return;
+    const ty = du.some((e) => e.k.type === type) ? type : du.some((e) => e.k.type === '22') ? '22' : du[du.length - 1].k.type;
+    const ht = proche([...new Set(du.filter((e) => e.k.type === ty).map((e) => e.k.h))], h);
+    choisirAuto(couvrante(du.filter((e) => e.k.type === ty && e.k.h === ht)));
+  };
+  const choisirCollection = (g: UI['gamme']): void => {
+    if (g !== 'ALL' && m.gamme !== g) {
+      const nom = ORDRE_BRUGMAN.map((x) => `Brugman ${x}`).find((x) => index.brug.get(x)?.[0].m.gamme === g);
+      if (nom) ajusterBrug(nom, k.type, k.h);
+    }
+    setUi((u) => ({ ...u, gamme: g, sous: '', manuel: false }));
+  };
+  const choisirSous = (nom: string): void => {
+    if (nom && nom !== m.nom) ajusterBrug(nom, k.type, k.h);
+    setUi((u) => ({ ...u, sous: nom, manuel: false }));
   };
   const basculerGamme = (g: 'reggane' | 'lamella'): void => {
     if (g === genre) return;
@@ -284,7 +346,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
   const corpsDispo = o ? o[r.forme] ?? o.e ?? [] : [];
   const corpsChoisi = corpsDispo.includes(r.corps) ? r.corps : (corpsDispo[0] ?? '');
   const tetes = tetesDe({ ...r, corps: corpsChoisi });
-  const verdict = marque && r.c ? COMPAT[r.c]?.[marque] : undefined;
+  const verdict = marque && r.c ? compatDe(r.c, marque, fab) : undefined;
   const changerMarque = (b: Marque): void => maj({ marque: b, corps: '', tete: '', robMode: robMode === 'NON' ? 'TH' : robMode });
   const changerModeRob = (mode: ModeRobinet): void => {
     if (mode === 'NON') maj({ robMode: 'NON' });
@@ -335,10 +397,11 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
     const codes = [...pieces(e), ...(ancien ? pieces(ancien) : [])];
     onChange(enCours ? liste.map((x) => (x.id === r.id ? e : x)) : [...liste, e], codes);
     setUi((u) => ({ ...u, manuel: false }));
-    setBrouillon((d) => normaliser({ ...d, id: '', piece: '', opts: {}, pack: undefined }, cat));
+    setBrouillon(normaliser({ ...r, id: '', piece: '', opts: {}, pack: undefined }, cat));
   };
 
   // ---- 3D ----
+  const raccords = raccordementsTaille(m, k);
   const params3D: Params3D = {
     genre,
     L: k.l,
@@ -352,10 +415,17 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
     fixId: fixActive ? fixActive.id : null,
     nFix: fixActive && fixActive.pieces.length ? fixActive.pieces[0][1] : undefined,
     cotes: ui.cotes,
+    detail: m.fiche ? {
+      facade: m.fiche.facade, habillage: m.fiche.habillage, ailettes: AILETTES[k.type] ?? 1, vertical,
+      ecart: moyenne(k.saillie) - ep, axe: moyenne(k.axe),
+      sortie: r.c === 'L' ? (vertical ? 'COINS' : 'LAT') : 'BAS',
+      centre: m.fiche.sortie === 'centre', haut: vertical && Boolean(r.opts?.haut),
+      insert: r.c === 'E', teteBas: r.c === 'C',
+    } : undefined,
   };
 
   const changerVue = (v: VueCamera): void => setUi((u) => ({ ...u, vue: { v, n: u.vue.n + 1 } }));
-  const titre3D = `${qty > 1 ? `${qty}× ` : ''}Finimetal ${m.nom}`;
+  const titre3D = `${qty > 1 ? `${qty}× ` : ''}${brugman ? '' : 'Finimetal '}${m.nom}`;
   const marge = total ? Math.round((p / un - 1) * 100) : null;
   const debit = T && te > ts ? p / (1.163 * (te - ts)) : 0;
   const ralTxt = r.ralTxt ?? '';
@@ -382,11 +452,21 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
     <div className="radx">
       {/* Barre de marque et de gamme */}
       <div className="radx-barre">
-        <button type="button" className="radx-btn radx-btn-gris" onClick={onHome}>← Accueil</button>
+        <button type="button" className="radx-btn radx-btn-gris" onClick={onMarque}>← Changer de marque</button>
         <div className="radx-marque">
           <span className="radx-marque-lab">Marque</span>
-          <span className="radx-marque-val">Finimetal</span>
+          <MarqueLogo marque={fab} className="radx-marque-logo" />
         </div>
+        {brugman ? (
+          <div className="radx-gammes radx-gammes-4">
+            {([['ALL', 'Toutes', 'Le configurateur compare'], ...COLLECTIONS_BRUGMAN] as [UI['gamme'], string, string][]).map(([v, t, s]) => (
+              <button key={v} type="button" aria-pressed={ui.gamme === v} className={`radx-gamme ${ui.gamme === v ? 'radx-gamme-on' : ''}`} onClick={() => choisirCollection(v)}>
+                <span className="radx-gamme-t">{t}</span>
+                <span className="radx-gamme-s">{s}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
         <div className="radx-gammes">
           {([
             ['ALL', 'Toutes les gammes', 'Le configurateur choisit'],
@@ -399,6 +479,16 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
             </button>
           ))}
         </div>
+        )}
+        {brugman && ui.gamme !== 'ALL' && (
+          <div className="radx-modeles">
+            <span className="radx-lab radx-lab-0">Modèle</span>
+            <button type="button" aria-pressed={!ui.sous} className={classeBouton(!ui.sous)} onClick={() => choisirSous('')}>Tous les modèles</button>
+            {ORDRE_BRUGMAN.map((x) => `Brugman ${x}`).filter((x) => index.brug.get(x)?.[0].m.gamme === ui.gamme).map((x) => (
+              <button key={x} type="button" aria-pressed={ui.sous === x} className={classeBouton(ui.sous === x)} title={index.brug.get(x)?.[0].m.fiche?.resume} onClick={() => choisirSous(x)}>{x.replace('Brugman ', '')}</button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="radx-grille">
@@ -468,6 +558,46 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
             titre="3. Ajuster le modèle"
             droite={<button type="button" className={`radx-auto ${ui.manuel ? 'radx-auto-main' : 'radx-auto-ok'}`} onClick={() => setUi((u) => ({ ...u, manuel: false }))}>{ui.manuel ? 'Revenir au conseil' : 'Conseil automatique'}</button>}
           >
+            {brugman ? (() => {
+              const du = index.brug.get(m.nom) ?? [];
+              const types = [...new Set(du.map((e) => e.k.type))];
+              const hauteurs = [...new Set(du.filter((e) => e.k.type === k.type).map((e) => e.k.h))].sort((a, b) => a - b);
+              const longueurs = du.filter((e) => e.k.type === k.type && e.k.h === k.h);
+              return (
+                <>
+                  <label className="radx-champ">
+                    <span>Modèle</span>
+                    <select value={m.nom} onChange={(e) => ajusterBrug(e.target.value, k.type, k.h)} className="radx-input">
+                      {COLLECTIONS_BRUGMAN.map(([c, t]) => (
+                        <optgroup key={c} label={t}>
+                          {ORDRE_BRUGMAN.map((x) => `Brugman ${x}`).filter((x) => index.brug.get(x)?.[0].m.gamme === c).map((x) => (
+                            <option key={x} value={x}>{x.replace('Brugman ', '')} : {index.brug.get(x)?.[0].m.fiche?.resume}</option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <div>
+                    <span className="radx-lab">Type (panneaux / ailettes)</span>
+                    <div className="radx-pills">
+                      {types.map((ty) => <button key={ty} type="button" aria-pressed={k.type === ty} className={`${classeBouton(k.type === ty)} radx-mono`} onClick={() => ajusterBrug(m.nom, ty, k.h)}>{ty}</button>)}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="radx-lab">Hauteur (mm)</span>
+                    <div className="radx-pills">
+                      {hauteurs.map((h) => <button key={h} type="button" aria-pressed={k.h === h} className={`${classeBouton(k.h === h)} radx-mono`} onClick={() => ajusterBrug(m.nom, k.type, h)}>{h}</button>)}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="radx-lab">{vertical ? 'Largeur (mm)' : 'Longueur (mm)'}</span>
+                    <div className="radx-pills">
+                      {longueurs.map((e) => <button key={e.k.code} type="button" aria-pressed={r.code === e.k.code} className={`${classeBouton(r.code === e.k.code)} radx-mono`} onClick={() => choisirAuto(e)}>{e.k.l}</button>)}
+                    </div>
+                  </div>
+                </>
+              );
+            })() : (<>
             <div className="radx-deux">
               <button type="button" aria-pressed={genre === 'panneau'} className={`${classeBouton(genre === 'panneau')} radx-large`} onClick={() => basculerGamme('reggane')}>Reggane Compact</button>
               <button type="button" aria-pressed={genre === 'lamella'} className={`${classeBouton(genre === 'lamella')} radx-large`} onClick={() => basculerGamme('lamella')}>Lamella</button>
@@ -527,11 +657,12 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                 </div>
               </>
             )}
+            </>)}
             {total > 0 && T && !couvre && <p className="radx-alerte radx-alerte-rouge">Ce modèle fournit {fr(Math.round(p))} W : il manque {fr(Math.round(un - p))} W.</p>}
             {lim.L > 0 && k.l > lim.L && <p className="radx-alerte radx-alerte-jaune">Ce modèle ne respecte pas la longueur maxi saisie à l’étape 2.</p>}
             {lim.H > 0 && (genre === 'lamella' ? k.h - 3 : k.h) > lim.H && <p className="radx-alerte radx-alerte-jaune">Ce modèle ne respecte pas la hauteur maxi saisie à l’étape 2.</p>}
             {lim.ep > 0 && ep > lim.ep && <p className="radx-alerte radx-alerte-jaune">Ce modèle ne respecte pas l’épaisseur maxi saisie à l’étape 2.</p>}
-            {lim.ent > 0 && Math.abs(ent - lim.ent) > 5 && <p className="radx-alerte radx-alerte-jaune">Ce modèle ne tombe pas sur l’entraxe existant saisi à l’étape 2.</p>}
+            {lim.ent > 0 && (vertical || Math.abs(ent - lim.ent) > 5) && <p className="radx-alerte radx-alerte-jaune">Ce modèle ne tombe pas sur l’entraxe existant saisi à l’étape 2.</p>}
           </Carte>
 
           <Carte
@@ -544,7 +675,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
             <div>
               <span className="radx-lab">Où se pose le radiateur ?</span>
               <div className="radx-quatre">
-                {SUPPORTS.map(([id, l]) => (
+                {SUPPORTS.filter(([id]) => !brugman || id === 'MUR').map(([id, l]) => (
                   <button key={id} type="button" aria-pressed={support === id} className={`${classeBouton(support === id)} radx-petit`} onClick={() => maj({ support: id as SupportRadiateur, fixation: 'AUCUNE' })}>{l}</button>
                 ))}
               </div>
@@ -574,8 +705,21 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
 
           <Carte
             titre="5. Robinetterie"
-            droite={<span className={`radx-badge ${robMode === 'NON' ? 'radx-badge-gris' : 'radx-badge-bleu'}`}>{robMode === 'NON' ? 'Aucune' : `${MARQUES[marque as Marque] ?? marque} ${dia}"`}</span>}
+            droite={<span className={`radx-badge ${robMode === 'NON' ? 'radx-badge-gris' : 'radx-badge-bleu'}`}>{robMode === 'NON' ? 'Aucune' : `${MARQUES[marque as Marque] ?? marque}${r.c === 'E' || r.c === 'M' ? '' : ` ${dia}"`}`}</span>}
           >
+            {brugman && (
+              <div>
+                <span className="radx-lab">Raccordement</span>
+                <div className="radx-pills">
+                  {raccords.map((c) => (
+                    <button key={c} type="button" disabled={Boolean(vertical && r.opts?.haut) && c !== 'L'} aria-pressed={r.c === c} className={classeBouton(r.c === c)} onClick={() => { setUi((u) => ({ ...u, racc: c })); maj({ c, corps: '', tete: '' }); }}>{nomRaccordement(c, m)}</button>
+                  ))}
+                </div>
+                {r.c === 'E' && <p className="radx-discret">Insert thermostatique M30 x 1,5 intégré au radiateur : il reste la tête et le robinet d’arrêt entraxe 50.</p>}
+                {r.c === 'L' && raccords[0] === 'E' && <p className="radx-alerte radx-alerte-jaune">Sorties basses 3/4" à boucher : deux bouchons à prévoir, sans code dans le manuel.</p>}
+                {r.c === 'M' && <p className="radx-alerte radx-alerte-jaune">Cette sortie n’a pas d’insert : isolement seulement. Pour une tête thermostatique, prenez les extrémités en 1/2".</p>}
+              </div>
+            )}
             <div>
               <span className="radx-lab">Commande du radiateur</span>
               <div className="radx-trois">
@@ -584,25 +728,25 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                 ))}
               </div>
             </div>
-            {robMode !== 'NON' && m.c.length > 0 && (
+            {robMode !== 'NON' && raccords.length > 0 && (
               <>
                 <div>
                   <span className="radx-lab">Marque</span>
                   <div className="radx-pills">
                     {[...MARQUES_UI, ...(marque === 'F' ? ([['F', 'Finimetal']] as [Marque, string][]) : [])].map(([id, l]) => (
-                      <button key={id} type="button" aria-pressed={marque === id} className={classeBouton(marque === id)} onClick={() => changerMarque(id)}>{l}</button>
+                      <button key={id} type="button" aria-pressed={marque === id} className={`${classeBouton(marque === id)} radx-pill-logo`} onClick={() => changerMarque(id)}><MarqueLogo marque={l} />{l}</button>
                     ))}
                   </div>
                 </div>
                 <div className="radx-deux-grille">
-                  <div>
+                  {r.c !== 'E' && r.c !== 'M' && <div>
                     <span className="radx-lab">Diamètre</span>
                     <div className="radx-trois">
                       {DIA.map((d) => (
                         <button key={d} type="button" aria-pressed={dia === d} className={`${classeBouton(dia === d)} radx-mono`} onClick={() => maj({ dia: d })}>{d}"</button>
                       ))}
                     </div>
-                  </div>
+                  </div>}
                   <div>
                     <span className="radx-lab">Forme</span>
                     <div className="radx-trois">
@@ -612,16 +756,16 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                     </div>
                   </div>
                 </div>
-                <p className={`radx-alerte ${dia === '1/2' ? 'radx-alerte-verte' : 'radx-alerte-jaune'}`}>
+                {r.c !== 'E' && r.c !== 'M' && <p className={`radx-alerte ${dia === '1/2' ? 'radx-alerte-verte' : 'radx-alerte-jaune'}`}>
                   {dia === '1/2'
                     ? '1/2" se visse directement dans le radiateur (orifices 15/21).'
                     : dia === '3/8'
                       ? 'Les orifices du radiateur sont en 1/2" : 2 réductions 15/21 - 12/17 par radiateur sont ajoutées au pack.'
                       : 'Les orifices du radiateur sont en 1/2" : le manchon réduit 3/4"-1/2" n’est pas référencé dans le catalogue, à prévoir à part.'}
-                </p>
+                </p>}
                 {corpsDispo.length > 0 && (
                   <label className="radx-champ">
-                    <span>{r.c === 'E' ? 'Robinet d’arrêt entraxe 50' : 'Corps ou ensemble'}</span>
+                    <span>{r.c === 'E' || r.c === 'M' ? 'Robinet d’arrêt entraxe 50' : 'Corps ou ensemble'}</span>
                     <select value={corpsChoisi} onChange={(e) => maj({ corps: e.target.value, tete: '' })} className="radx-input">
                       {corpsDispo.map((c) => <option key={c} value={c}>{nomProduit(c)}{refProduit(c) ? ` (${refProduit(c)})` : ''}</option>)}
                     </select>
@@ -646,13 +790,13 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                     </div>
                   </div>
                 )}
-                {robMode === 'TH' && tetes.length === 0 && <p className="radx-discret">Tête comprise dans l’ensemble ou robinet manuel, sans tête Thermostatique.</p>}
-                {robMode === 'MAN' && <p className="radx-alerte radx-alerte-grise">Corps thermostatique sans tête (volant manuel à prévoir) : une tête pourra le remplacer plus tard sans vidanger.</p>}
+                {robMode === 'TH' && tetes.length === 0 && r.c !== 'M' && <p className="radx-discret">Tête comprise dans l’ensemble ou robinet manuel, sans tête Thermostatique.</p>}
+                {robMode === 'MAN' && r.c !== 'M' && <p className="radx-alerte radx-alerte-grise">{r.c === 'E' ? 'Insert' : 'Corps'} thermostatique sans tête (volant manuel à prévoir) : une tête pourra le remplacer plus tard sans vidanger.</p>}
                 {verdict && <p className="radx-discret"><span className={`radx-niveau radx-niveau-${verdict[0]}`}>{NIVEAUX[verdict[0]]}</span> {verdict[1]}</p>}
                 {robMode === 'TH' && <p className="radx-discret">Pas de tête thermostatique dans la pièce du thermostat d’ambiance : choisissez Manuelle pour ce radiateur.</p>}
               </>
             )}
-            {robMode !== 'NON' && m.c.length === 0 && <p className="radx-discret">Modèle électrique : pas de robinetterie.</p>}
+            {robMode !== 'NON' && raccords.length === 0 && <p className="radx-discret">Modèle électrique : pas de robinetterie.</p>}
           </Carte>
 
           <Carte titre="6. Couleur & options">
@@ -660,7 +804,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
               <label className="radx-champ">
                 <span>Couleur</span>
                 <select value={ral} onChange={(e) => maj({ ral: e.target.value })} className="radx-input">
-                  {RALS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  {RALS.filter(([v]) => !v || !m.fiche?.blancSeul).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </label>
               {ral === 'AUTRE' && (
@@ -670,6 +814,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                 </label>
               )}
             </div>
+            {m.fiche?.blancSeul && <p className="radx-discret">Le manuel Brugman ne prévoit que le blanc RAL 9016 pour ce modèle.</p>}
             {optsDispo.length > 0 ? (
               <div className="radx-liste-col">
                 {optsDispo.map((op) => (
@@ -706,15 +851,15 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                   const on = r.code === x.code;
                   return (
                     <button key={x.code} type="button" aria-pressed={on} className={`radx-prop ${on ? 'radx-prop-on' : ''}`} onClick={() => choisirAuto(cat.tailles.get(x.code) ? { k: x.k, m: x.m } : undefined)}>
-                      <span className="radx-prop-vignette">{x.genre === 'panneau' ? `${x.k.type}K` : `L${x.ep}`}</span>
+                      <span className="radx-prop-vignette">{brugman ? x.k.type : x.genre === 'panneau' ? `${x.k.type}K` : `L${x.ep}`}</span>
                       <span className="radx-prop-corps">
                         <span className="radx-tags">
                           {i === 0 && <span className="radx-tag radx-tag-vert">Conseillé</span>}
                           {x.fin && <span className="radx-tag radx-tag-bleu">Le plus fin</span>}
                           {x.court && <span className="radx-tag radx-tag-violet">Le plus court</span>}
                         </span>
-                        <span className="radx-prop-nom">{x.genre === 'panneau' ? `Reggane ${x.k.type}K` : `Lamella ${x.ep} — ${x.elements} él.`}</span>
-                        <span className="radx-mono radx-prop-dim">H{x.k.h} × L{x.k.l} × ép. {x.ep}</span>
+                        <span className="radx-prop-nom">{brugman ? `${x.m.nom.replace('Brugman ', '')} type ${x.k.type}` : x.genre === 'panneau' ? `Reggane ${x.k.type}K` : `Lamella ${x.ep} — ${x.elements} él.`}</span>
+                        <span className="radx-mono radx-prop-dim">H{x.k.h} × L{x.k.l} × ép. {fr(x.ep, 1)}</span>
                         <span className="radx-prop-p">{fr(Math.round(x.p))} W <span className="radx-discret">(+{fr(x.marge)} %)</span></span>
                       </span>
                     </button>
@@ -746,7 +891,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
             )}
             <div className="radx-scene-pied">
               <span>Glissez pour pivoter • Molette pour zoomer • Dimensions à l’échelle, rendu de principe</span>
-              <span className="radx-scene-conn radx-mono">4 × Ø 15/21 • entraxe {ent} mm</span>
+              <span className="radx-scene-conn radx-mono">{brugman && r.c ? nomRaccordement(r.c, m) : '4 × Ø 15/21'} • entraxe {brugman && r.c !== 'L' ? 50 : vertical ? k.l - 54 : ent} mm</span>
             </div>
           </section>
 
@@ -754,10 +899,11 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
           <section className="radx-card">
             <div className="radx-fiche-haut">
               <div>
-                <div className="radx-fiche-nom">Finimetal {m.nom}</div>
+                <div className="radx-fiche-nom">{brugman ? '' : 'Finimetal '}{m.nom}</div>
                 <div className="radx-discret">
-                  Code Finimetal : <span className="radx-mono radx-orange">{k.ref || k.code}</span>
+                  {brugman ? 'Désignation : ' : 'Code Finimetal : '}<span className="radx-mono radx-orange">{k.ref || k.code}</span>
                   {genre === 'lamella' ? ` • ${elements} éléments` : ''}
+                  {brugman ? ` • manuel Brugman 2025, p. ${k.page}, sans code article` : ''}
                 </div>
               </div>
               {marge !== null && (
@@ -769,11 +915,23 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
               <div className="radx-tuile"><span>Débit d’eau</span><strong>{fr(Math.round(debit))} L/h</strong></div>
               <div className="radx-tuile"><span>Pression maxi</span><strong>{genre === 'lamella' ? '4 bar' : '10 bar'}</strong></div>
               <div className="radx-tuile"><span>Température maxi</span><strong>110 °C</strong></div>
-              <div className="radx-tuile"><span>H × L × épaisseur</span><strong>{k.h} × {k.l} × {ep} mm</strong></div>
-              <div className="radx-tuile"><span>Entraxe vertical</span><strong>{ent} mm</strong></div>
+              <div className="radx-tuile"><span>H × L × épaisseur</span><strong>{k.h} × {k.l} × {fr(ep, 1)} mm</strong></div>
+              <div className="radx-tuile"><span>{vertical ? 'Entraxe des extrémités' : 'Entraxe vertical'}</span><strong>{vertical ? k.l - 54 : ent} mm</strong></div>
               <div className="radx-tuile"><span>Poids à vide</span><strong>{k.kg ? `${fr(k.kg * qty, 1)} kg` : 'Absent du catalogue'}</strong></div>
-              <div className="radx-tuile"><span>Espace au-dessus</span><strong>≥ {Math.ceil(ep * 1.1)} mm</strong></div>
+              {brugman ? (
+                <>
+                  <div className="radx-tuile"><span>Contenance en eau</span><strong>{fr((k.litres ?? 0) * qty, 1)} L</strong></div>
+                  <div className="radx-tuile"><span>Du mur à la façade</span><strong>{k.saillie} mm</strong></div>
+                  <div className="radx-tuile"><span>Du mur à l’axe des raccords</span><strong>{k.axe} mm</strong></div>
+                  {k.prereglage !== undefined && r.c === 'E' && te === 75 && ts === 65 && ti === 20 && (
+                    <div className="radx-tuile"><span>Préréglage de l’insert (100 mbar)</span><strong>{k.prereglage || 'Hors plage'}</strong></div>
+                  )}
+                </>
+              ) : (
+                <div className="radx-tuile"><span>Espace au-dessus</span><strong>≥ {Math.ceil(ep * 1.1)} mm</strong></div>
+              )}
             </div>
+            {coef < 1 && <p className="radx-alerte radx-alerte-jaune">Raccordement par le haut : puissances affichées avec la baisse maximale de 15 % annoncée par Brugman.</p>}
             {p50 > 0 && (
               <div className="radx-barres">
                 <span className="radx-lab">Puissance selon le régime d’eau</span>
@@ -794,7 +952,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                   <span className="radx-pack-pill">{lignesPack.length} réf. • {nbPieces} pcs</span>
                 </div>
                 <p className="radx-discret">
-                  {genre === 'lamella' ? 'Radiateur livré avec bouchon purgeur et bouchon plein, sans fixation.' : 'Radiateur livré avec grille, joues, bouchons et consoles.'}
+                  {brugman ? 'Le pack suit le manuel Brugman : ce qui est livré avec le radiateur n’est pas ajouté.' : genre === 'lamella' ? 'Radiateur livré avec bouchon purgeur et bouchon plein, sans fixation.' : 'Radiateur livré avec grille, joues, bouchons et consoles.'}
                 </p>
               </div>
               <div className="radx-pack-actions">
@@ -802,13 +960,13 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                 <button type="button" className="radx-btn radx-btn-vert" disabled={!lignesPack.length} onClick={valider}>
                   {enCours ? 'Enregistrer la modification' : `+ Ajouter le pack (${lignesPack.length} réf. • ${nbPieces} pcs)`}
                 </button>
-                {enCours && <button type="button" className="radx-btn radx-btn-gris" onClick={() => { setUi((u) => ({ ...u, manuel: false })); setBrouillon((d) => normaliser({ ...d, id: '', piece: '', opts: {}, pack: undefined }, cat)); }}>Annuler</button>}
+                {enCours && <button type="button" className="radx-btn radx-btn-gris" onClick={() => { setUi((u) => ({ ...u, manuel: false })); setBrouillon(normaliser({ ...r, id: '', piece: '', opts: {}, pack: undefined }, cat)); }}>Annuler</button>}
               </div>
             </div>
             <div className="radx-cartes">
               {lignesPack.map((l) => (
                 <div key={l.code} className="radx-ligne">
-                  <span className="radx-ligne-vignette">{l.role === 'Radiateur' ? (genre === 'panneau' ? `${k.type}K` : 'Lam') : l.role.slice(0, 3)}</span>
+                  <span className="radx-ligne-vignette">{l.role === 'Radiateur' ? (brugman ? k.type : genre === 'panneau' ? `${k.type}K` : 'Lam') : l.role.slice(0, 3)}</span>
                   <span className="radx-ligne-corps">
                     <span className="radx-ligne-role">{l.role}</span>
                     <span className="radx-ligne-label">{l.label}</span>
@@ -858,11 +1016,11 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                     <div key={e.id} className="radx-projet">
                       <div className="radx-choix-info">
                         <span className="radx-choix-titre">{x.piece || 'Sans pièce'}{x.qty > 1 ? ` x ${x.qty}` : ''}</span>
-                        <span className="radx-choix-texte">{te2 ? `${te2.m.nom} H${te2.k.h} × L${te2.k.l} mm` : x.code}{x.ral ? `, ${x.ral === 'AUTRE' ? `RAL ${x.ralTxt || '?'}` : x.ral}` : ''}{x.marque ? `, robinetterie ${MARQUES[x.marque]}` : ''}</span>
+                        <span className="radx-choix-texte">{te2 ? `${fabricantDe(te2.m) === 'Finimetal' ? 'Finimetal ' : ''}${te2.m.nom}${te2.k.type ? ` type ${te2.k.type}` : ''} H${te2.k.h} × L${te2.k.l} mm` : x.code}{x.ral ? `, ${x.ral === 'AUTRE' ? `RAL ${x.ralTxt || '?'}` : x.ral}` : ''}{x.marque ? `, robinetterie ${MARQUES[x.marque]}` : ''}</span>
                       </div>
                       <div className="radx-projet-actions">
-                        <button type="button" className="radx-btn radx-btn-mini" onClick={() => { setBrouillon(x); setUi((u) => ({ ...u, manuel: true })); }}>Modifier</button>
-                        <button type="button" className="radx-btn radx-btn-mini" onClick={() => { setBrouillon(normaliser({ ...x, id: '', piece: '', opts: {}, pack: undefined }, cat)); setUi((u) => ({ ...u, manuel: true })); }}>Reprendre</button>
+                        <button type="button" className="radx-btn radx-btn-mini" onClick={() => { const f2 = te2 ? fabricantDe(te2.m) : fab; if (f2 !== fab) { onAutreMarque(x, f2); return; } setBrouillon(x); setUi((u) => ({ ...u, manuel: true, racc: x.c })); }}>Modifier</button>
+                        <button type="button" className="radx-btn radx-btn-mini" onClick={() => { const neuf = normaliser({ ...x, id: '', piece: '', opts: {}, pack: undefined }, cat); const f2 = te2 ? fabricantDe(te2.m) : fab; if (f2 !== fab) { onAutreMarque(neuf, f2); return; } setBrouillon(neuf); setUi((u) => ({ ...u, manuel: true, racc: neuf.c })); }}>Reprendre</button>
                         <button type="button" className="radx-btn radx-btn-mini radx-btn-danger" onClick={() => onChange(liste.filter((z) => z.id !== e.id), [])}>Retirer</button>
                       </div>
                     </div>

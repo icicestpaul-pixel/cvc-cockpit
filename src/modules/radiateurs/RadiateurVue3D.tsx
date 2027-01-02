@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { CAMERAS, construireRadiateur3D, creerDecor, type Params3D, type VueCamera } from './radiateur3d';
+import { CAMERAS, construireRadiateur3D, creerDecor, type Foyer, type Params3D, type VueCamera } from './radiateur3d';
 
 type Props = {
   params: Params3D;
@@ -15,7 +15,7 @@ type Etat = {
   groupe: THREE.Group;
   camera: THREE.PerspectiveCamera;
   a: number; b: number; r: number;
-  L: number; H: number; y: number; rob: boolean;
+  L: number; H: number; y: number; rob: boolean; foyer?: Foyer; cible: boolean;
   w: number; hp: number;
 };
 
@@ -39,9 +39,12 @@ export default function RadiateurVue3D({ params, vue, onErreur }: Props): JSX.El
       t.camera.updateProjectionMatrix();
     }
     const demi = Math.tan((16 * Math.PI) / 180);
-    const R = (Math.max((t.H + 0.42) / 2 / demi, ((t.rob ? 0 : t.L) + 0.5) / 2 / demi / t.camera.aspect) + 0.25) * t.r;
-    const cx = t.rob ? -t.L / 2 : 0;
-    const cy = t.y + t.H * 0.46;
+    const f = t.cible ? t.foyer : undefined;
+    // Gros plan sur les robinets : les étiquettes de cotes cacheraient les pièces.
+    for (const o of t.groupe.children) if (o.userData.cote) o.visible = !f;
+    const R = f ? f.taille / 2 / demi / Math.min(1, t.camera.aspect) * (t.r / CAMERAS.ROB.r) : (Math.max((t.H + 0.42) / 2 / demi, ((t.rob ? 0 : t.L) + 0.5) / 2 / demi / t.camera.aspect) + 0.25) * t.r;
+    const cx = f ? f.x : t.rob ? -t.L / 2 : 0;
+    const cy = f ? f.y : t.y + t.H * 0.46;
     t.camera.position.set(
       cx + R * Math.sin(t.b) * Math.sin(t.a),
       Math.max(0.05, cy + R * Math.cos(t.b)),
@@ -84,7 +87,7 @@ export default function RadiateurVue3D({ params, vue, onErreur }: Props): JSX.El
     const groupe = new THREE.Group();
     scene.add(groupe);
     const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 40);
-    const t: Etat = { renderer, scene, groupe, camera, a: CAMERAS.FACE.a, b: CAMERAS.FACE.b, r: CAMERAS.FACE.r, L: 1, H: 0.6, y: 0.4, rob: false, w: 0, hp: 0 };
+    const t: Etat = { renderer, scene, groupe, camera, a: CAMERAS.FACE.a, b: CAMERAS.FACE.b, r: CAMERAS.FACE.r, L: 1, H: 0.6, y: 0.4, rob: false, cible: false, w: 0, hp: 0 };
     etat.current = t;
     const dimensions = construireRadiateur3D(groupe, paramsRef.current);
     Object.assign(t, dimensions, { y: dimensions.y0 });
@@ -166,6 +169,8 @@ export default function RadiateurVue3D({ params, vue, onErreur }: Props): JSX.El
     t.a = c.a;
     t.b = c.b;
     t.r = c.r;
+    t.cible = vue.v === 'ROB' && Boolean(t.foyer);
+    if (t.cible && t.foyer) t.a = t.foyer.a;
     dessiner();
   }, [vue.v, vue.n]);
 

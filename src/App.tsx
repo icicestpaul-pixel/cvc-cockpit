@@ -26,7 +26,7 @@ import {
 import Configurator, { ETAPE_RESEAUX } from './modules/chaudieres-atlantic/Configurator';
 import RubisConfigurator from './modules/rubis-atlantic/RubisConfigurator';
 import InstallationPanel from './modules/installation/InstallationPanel';
-import RadiateursConfigurator from './modules/radiateurs/RadiateursConfigurator';
+import RadiateursEspace from './modules/radiateurs/RadiateursEspace';
 import VannesConfigurator from './modules/vannes-equipements/VannesConfigurator';
 import {
   alertesVannes,
@@ -348,13 +348,14 @@ export default function App() {
   }, [radUtile, radCat, radErreur]);
 
   useEffect(() => {
-    if (!radCat || radCat.modeles.length === 0) return;
+    // Les modèles Brugman sont locaux : sans Finimetal, la lecture de la base a échoué et on ne touche pas aux lignes.
+    if (!radCat || !radCat.modeles.some((m) => m.fab !== 'Brugman')) return;
     const generated = genererRadiateurs(answers.radiateurs, radCat);
     setProject((p) => ({
       ...p,
       lines: mergeGenerated(p.lines, generated, (id) => radCat.produits.get(id), {
         moduleId: RADIATEURS_MODULE_ID,
-        moduleLabel: 'Radiateurs Finimetal',
+        moduleLabel: 'Radiateurs',
         configLabel: `${answers.radiateurs.length} choix`,
       }),
     }));
@@ -1245,7 +1246,7 @@ export default function App() {
                 <p className="hint">Chargement des radiateurs…</p>
               </div>
             ) : (
-              <RadiateursConfigurator
+              <RadiateursEspace
                 cat={radCat}
                 liste={answers.radiateurs}
                 onChange={(radiateurs, codes) => {

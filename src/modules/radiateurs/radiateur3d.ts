@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Facade } from './brugman';
 import type { DiametreRob, Forme, ModeRobinet, SupportRadiateur } from './regles';
 
 /** Modèle 3D d'un radiateur Finimetal : même rendu que le configurateur COSMAC (une unité = 1 m). */
@@ -16,7 +17,22 @@ export type Params3D = {
   /** Nombre de pieds ou de supports pour la fixation retenue. */
   nFix?: number;
   cotes: boolean;
+  /** Détails Brugman : façade, habillage, ailettes, écart au mur et sorties d'eau. */
+  detail?: {
+    facade: Facade; habillage: boolean; ailettes: number; vertical: boolean;
+    /** Distance mur-dos et mur-axe des raccords, en mm. */
+    ecart: number; axe: number;
+    /** LAT : côté gauche. BAS : deux sorties à entraxe 50. COINS : orifices du bas ou du haut d'un vertical. */
+    sortie: 'LAT' | 'BAS' | 'COINS';
+    centre: boolean; haut: boolean;
+    /** Présence d'un insert thermostatique dans le radiateur (tête en haut à droite). */
+    insert: boolean;
+    /** Robinet central thermostatisable : la tête est sur le bloc du bas. */
+    teteBas: boolean;
+  };
 };
+/** Endroit visé par la vue « Robinets » quand la robinetterie n'est pas sur le côté gauche. */
+export type Foyer = { x: number; y: number; taille: number; a: number };
 
 export type VueCamera = 'FACE' | 'PROFIL' | 'ROB' | 'DOS';
 export const CAMERAS: Record<VueCamera, { a: number; b: number; r: number }> = {
@@ -116,7 +132,7 @@ function etiquette(texte: string): THREE.Object3D {
 }
 
 /** Construit le radiateur (groupe à ajouter à la scène) et renvoie ses dimensions en mètres. */
-export function construireRadiateur3D(G: THREE.Group, p: Params3D): { L: number; H: number; y0: number; rob: boolean } {
+export function construireRadiateur3D(G: THREE.Group, p: Params3D): { L: number; H: number; y0: number; rob: boolean; foyer?: Foyer } {
   VIDER(G);
   const L = p.L / 1000;
   const H = (p.genre === 'lamella' ? p.H - 3 : p.H) / 1000;
@@ -125,7 +141,8 @@ export function construireRadiateur3D(G: THREE.Group, p: Params3D): { L: number;
   const pied = Boolean(fix && /PIED|MIXTE|_PV|_PA/.test(fix));
   const auSol = Boolean(fix && /R_PIED|L_PV/.test(fix));
   const y0 = pied ? 0.11 : 0.15;
-  const z0 = auSol ? 0.12 : p.genre === 'panneau' ? 0.034 : fix === 'L_V50' ? 0.04 : 0.025;
+  const det = p.detail;
+  const z0 = det ? det.ecart / 1000 : auSol ? 0.12 : p.genre === 'panneau' ? 0.034 : fix === 'L_V50' ? 0.04 : 0.025;
   const hex = ({ 'RAL 7016': 0x2a3238, 'RAL 9005': 0x0c0c0e } as Record<string, number>)[p.ral] ?? (p.ral === 'AUTRE' ? 0x9aa3ad : 0xe9ebe8);
   const mat = (color: number, roughness = 0.42, metalness = 0.05, plus: Partial<THREE.MeshStandardMaterialParameters> = {}): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness, ...plus });
@@ -174,21 +191,38 @@ export function construireRadiateur3D(G: THREE.Group, p: Params3D): { L: number;
     const tole = radTole(L, H, 0.009);
     for (let i = 0; i < nb; i++) {
       const z = nb === 1 ? zF : zF - (i * (E - 0.014)) / (nb - 1);
+      if (i === 0 && det && det.facade !== 'nervures') {
+        // Façade lisse, avec ou sans lignes : panneau plat posé devant le premier panneau.
+        box(L, H, 0.0016, peint, 0, y0 + H / 2, z - 0.0008);
+        const ombre = mat(new THREE.Color(hex).multiplyScalar(0.55).getHex(), 0.6);
+        if (det.facade === 'lignesH') {
+          const nl = Math.round(H / 0.05);
+          for (let q = 1; q < nl; q++) box(L - 0.002, 0.0022, 0.0006, ombre, 0, y0 + (H * q) / nl, z + 0.0002);
+        } else if (det.facade === 'lignesV') {
+          const nl = Math.round(L / 0.06);
+          for (let q = 1; q < nl; q++) box(0.0022, H - 0.002, 0.0006, ombre, -L / 2 + (L * q) / nl, y0 + H / 2, z + 0.0002);
+        }
+        continue;
+      }
       poser(new THREE.Mesh(i ? (tole.clone() as THREE.PlaneGeometry) : tole, peint), 0, y0, z);
       box(L, 0.004, 0.012, peint, 0, y0 + 0.002, z - 0.007);
     }
-    const nappes = p.panneaux === 21 ? 1 : nb;
+    const nappes = det ? det.ailettes : p.panneaux === 21 ? 1 : nb;
     for (let k = 0; k < nappes; k++) {
       const fin = new THREE.BoxGeometry(0.0015, H - 0.13, Math.max(0.012, (E / (nappes + 0.6)) * 0.62));
       inst(fin, peint, Math.floor((L - 0.08) / 0.02), (i) => [-L / 2 + 0.05 + i * 0.02, y0 + H / 2, z0 + (E * (k + 0.5)) / nappes]);
     }
-    [-1, 1].forEach((c) => box(0.004, H - 0.004, E - 0.006, peint, c * (L / 2 + 0.001), y0 + H / 2, z0 + E / 2));
+    if (!det || det.habillage) [-1, 1].forEach((c) => box(0.004, H - 0.004, E - 0.006, peint, c * (L / 2 + 0.001), y0 + H / 2, z0 + E / 2));
     const zg = z0 + E / 2, yg = y0 + H + 0.004;
+    if (!det || (det.habillage && !det.vertical)) {
     box(L, 0.006, 0.007, peint, 0, yg, zF - 0.004);
     box(L, 0.006, 0.007, peint, 0, yg, z0 + 0.004);
     inst(new THREE.BoxGeometry(0.006, 0.005, E - 0.01), peint, Math.floor((L - 0.01) / 0.013), (i) => [-L / 2 + 0.008 + i * 0.013, yg, zg]);
     [-0.3, 0.3].forEach((k) => box(0.03, 0.007, E * 0.5, mat(0xf4a524, 0.5), k * L, yg + 0.002, zg));
-    const zo = z0 + (nb === 1 ? E * 0.55 : E / 2);
+    }
+    // Sans habillage : collecteurs visibles entre les panneaux.
+    if (det && !det.habillage && nb > 1) [-1, 1].forEach((c) => [0.027, H - 0.027].forEach((y) => cyl(0.017, E - 0.012, 'z', peint, c * (L / 2 - 0.027), y0 + y, zg)));
+    const zo = det ? det.axe / 1000 : z0 + (nb === 1 ? E * 0.55 : E / 2);
     orifices = [[0.027, zo], [H - 0.027, zo]];
   } else {
     const n = Math.max(1, p.elements);
@@ -218,15 +252,20 @@ export function construireRadiateur3D(G: THREE.Group, p: Params3D): { L: number;
   // 4 orifices 15/21 avec bouchons
   const rob = p.rob;
   const equipe = rob.mode !== 'NON';
-  orifices.forEach(([y, z], k) => {
+  let foyer: Foyer | undefined;
+  if (det && det.sortie !== 'LAT') {
+    foyer = sortiesBasses();
+  }
+  if (!det?.vertical) orifices.forEach(([y, z], k) => {
     [-1, 1].forEach((c) => {
-      if (equipe && c < 0) return;
+      if (equipe && c < 0 && (!det || det.sortie === 'LAT')) return;
+      if (det?.insert && equipe && c > 0 && k) return;
       cyl(0.014, 0.014, 'x', laiton, c * (L / 2 + 0.008), y0 + y, z, 6);
       if (k && c > 0) cyl(0.005, 0.012, 'x', zinc, c * (L / 2 + 0.02), y0 + y, z, 10);
     });
   });
   // Robinetterie côté gauche : départ en haut, retour en bas.
-  if (equipe) {
+  if (equipe && (!det || det.sortie === 'LAT')) {
     const e = rob.dia === '3/8' ? 0.85 : rob.dia === '3/4' ? 1.25 : 1;
     const nickel = mat(0xc9cdd2, 0.22, 0.75), blanc = mat(0xf4f4f0, 0.4), cuivre = mat(0xb5653a, 0.35, 0.7);
     const adapt = rob.dia === '3/4' ? 0.026 : 0.006, droit = rob.forme === 'd';
@@ -310,19 +349,96 @@ export function construireRadiateur3D(G: THREE.Group, p: Params3D): { L: number;
     const trait = (...pts: [number, number, number][]): void => {
       const o = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.map((v) => new THREE.Vector3(...v))), m.clone());
       o.renderOrder = 9;
+      o.userData.cote = true;
       G.add(o);
     };
     const yl = y0 + H + 0.055, xh = L / 2 + 0.075, u = 0.012, k = Math.max(0.16, Math.max(H + 0.3, L / 1.9) * 0.2);
     trait([-L / 2, yl, zF], [L / 2, yl, zF], [-L / 2, yl - u, zF], [-L / 2, yl + u, zF], [L / 2, yl - u, zF], [L / 2, yl + u, zF]);
     trait([xh, y0, zF], [xh, y0 + H, zF], [xh - u, y0, zF], [xh + u, y0, zF], [xh - u, y0 + H, zF], [xh + u, y0 + H, zF]);
-    ([['L ' + p.L, 0, yl + 0.02, zF], ['H ' + p.H, xh + 0.02, y0 + H / 2, zF], ['ép. ' + p.ep, -L / 2 + 0.1, y0 - 0.045, zF]] as [string, number, number, number][]).forEach(([s, a, b, c]) => {
+    ([['L ' + p.L, 0, yl + 0.02, zF], ['H ' + p.H, xh + 0.02, y0 + H / 2, zF], ['ép. ' + String(p.ep).replace('.', ','), -L / 2 + 0.1, y0 - 0.045, zF]] as [string, number, number, number][]).forEach(([s, a, b, c]) => {
       const o = etiquette(s);
       o.scale.set(k, k / 4, 1);
       o.position.set(a, b, c);
       o.renderOrder = 10;
+      o.userData.cote = true;
       G.add(o);
     });
     m.dispose();
   }
-  return { L, H, y0, rob: p.rob.mode !== 'NON' };
+  return { L, H, y0, rob: p.rob.mode !== 'NON' && (!det || det.sortie === 'LAT'), foyer };
+
+  /** Tête thermostatique ou volant, axe vers la droite (x) ou vers l'avant (z). */
+  function tete(x: number, y: number, z: number, axe: 'x' | 'z', th: boolean): void {
+    const blanc = mat(0xf4f4f0, 0.4), bague = mat(0xc9cdd2, 0.22, 0.75), cran = mat(0xc4c8cc, 0.6);
+    const en = (d: number): [number, number, number] => (axe === 'x' ? [x + d, y, z] : [x, y, z + d]);
+    cyl(0.0165, 0.016, axe, bague, ...en(0.008), 24);
+    if (!th) { cyl(0.0185, 0.032, axe, blanc, ...en(0.032), 10); return; }
+    cyl(0.021, 0.03, axe, blanc, ...en(0.031), 32);
+    cyl(0.025, 0.045, axe, blanc, ...en(0.0685), 32);
+    cyl(0.022, 0.006, axe, blanc, ...en(0.094), 32);
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8, u = 0.025 * Math.cos(a), v = 0.025 * Math.sin(a);
+      if (axe === 'x') box(0.036, 0.0022, 0.0022, cran, x + 0.068, y + u, z + v);
+      else box(0.0022, 0.0022, 0.036, cran, x + u, y + v, z + 0.068);
+    }
+  }
+
+  /** Deux sorties à entraxe 50, ou orifices d'extrémité d'un radiateur vertical, avec leurs robinets et tubes. */
+  function sortiesBasses(): Foyer {
+    const d = p.detail as NonNullable<Params3D['detail']>;
+    const nickel = mat(0xc9cdd2, 0.22, 0.75), cuivre = mat(0xb5653a, 0.35, 0.7), blanc = mat(0xf4f4f0, 0.4);
+    const z = d.axe / 1000, th = p.rob.mode === 'TH', droit = p.rob.forme === 'd';
+    const coin = L / 2 - 0.027;
+    // Du robinet vers le sol (droit) ou vers le mur (équerre).
+    const tube = (x: number, y: number, versHaut = false): void => {
+      if (droit) {
+        if (versHaut) { cyl(0.0075, 0.35, 'y', cuivre, x, y + 0.175, z); return; }
+        cyl(0.0075, y, 'y', cuivre, x, y / 2, z);
+        cyl(0.02, 0.004, 'y', blanc, x, 0.003, z, 28);
+      } else {
+        cyl(0.0075, z, 'z', cuivre, x, y, z / 2);
+        cyl(0.02, 0.004, 'z', blanc, x, y, 0.003, 28);
+      }
+    };
+    if (d.vertical) {
+      // Purgeur et bouchons des orifices non utilisés.
+      [-1, 1].forEach((c) => [0, 1].forEach((h) => {
+        if (d.sortie === 'COINS' && (d.haut ? 1 : 0) === h && p.rob.mode !== 'NON') return;
+        cyl(0.013, 0.012, 'y', laiton, c * coin, h ? y0 + H + 0.005 : y0 - 0.005, z, 6);
+        if (h && c > 0) cyl(0.005, 0.012, 'y', zinc, coin, y0 + H + 0.016, z, 10);
+      }));
+    }
+    if (d.sortie === 'COINS') {
+      const s = d.haut ? 1 : -1, yb = d.haut ? y0 + H : y0;
+      if (p.rob.mode !== 'NON') [1, -1].forEach((c, k) => {
+        const x = c * coin, y = yb + s * 0.042;
+        cyl(0.0085, 0.042, 'y', nickel, x, yb + s * 0.021, z);
+        cyl(0.0155, 0.013, 'y', nickel, x, yb + s * 0.02, z, 6);
+        poser(new THREE.Mesh(new THREE.SphereGeometry(0.0135, 20, 14), nickel), x, y, z);
+        cyl(0.0125, 0.024, 'z', nickel, x, y, z + 0.012);
+        if (!k) tete(x, y, z + 0.024, 'z', th);
+        else cyl(0.0105, 0.012, 'z', nickel, x, y, z + 0.03, 6);
+        if (droit) { cyl(0.0125, 0.026, 'y', nickel, x, y + s * 0.013, z); tube(x, y + s * 0.026, d.haut); } else tube(x, y);
+      });
+      return { x: 0, y: yb, taille: 0.45, a: 0.5 };
+    }
+    // Sortie à droite : axes à 31 et 81 mm du bord (cotes p. 16). Sortie centrale : milieu du radiateur.
+    const xc = d.centre ? 0 : L / 2 - 0.056;
+    [-0.025, 0.025].forEach((dx) => {
+      cyl(0.0125, 0.02, 'y', laiton, xc + dx, y0 - 0.008, z);
+      if (p.rob.mode === 'NON') return;
+      cyl(0.0165, 0.016, 'y', nickel, xc + dx, y0 - 0.02, z, 6);
+      cyl(0.012, 0.036, 'y', nickel, xc + dx, y0 - 0.045, z);
+      cyl(0.006, 0.01, 'z', zinc, xc + dx, y0 - 0.045, z + 0.018, 6);
+      if (droit) { cyl(0.0145, 0.014, 'y', nickel, xc + dx, y0 - 0.068, z, 6); tube(xc + dx, y0 - 0.07); } else tube(xc + dx, y0 - 0.05);
+    });
+    if (p.rob.mode !== 'NON') box(0.05, 0.022, 0.02, nickel, xc, y0 - 0.045, z);
+    if (d.teteBas && p.rob.mode !== 'NON') tete(xc + 0.036, y0 - 0.045, z, 'x', th);
+    if (!d.insert) return { x: xc, y: y0, taille: 0.4, a: 0.5 };
+    if (p.rob.mode !== 'NON') tete(L / 2 + 0.002, y0 + H - 0.027, z, 'x', th);
+    // Cadre assez large pour voir la tête et la sortie.
+    return d.centre
+      ? { x: L / 4, y: y0 + H * 0.42, taille: Math.max(H + 0.25, L / 2 + 0.25), a: 0.45 }
+      : { x: L / 2 - 0.03, y: y0 + H * 0.42, taille: H + 0.25, a: 0.55 };
+  }
 }
