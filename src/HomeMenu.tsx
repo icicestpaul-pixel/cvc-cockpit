@@ -154,6 +154,7 @@ type Props = {
   nbVannes: number;
   onPompes: () => void;
   nbPompes: number;
+  onDimensionner: () => void;
   onRegulation: () => void;
   nbRegulation: number;
   onListing: () => void;
@@ -169,6 +170,7 @@ export default function HomeMenu({
   nbVannes,
   onPompes,
   nbPompes,
+  onDimensionner,
   onRegulation,
   nbRegulation,
   onListing,
@@ -287,7 +289,7 @@ export default function HomeMenu({
           <h2>2. Outils de Calcul &amp; Saisie Comptoir AS400</h2>
         </div>
         <div className="hub-grid2">
-          <div className="hub-tool hub-empty" aria-disabled="true">
+          <div className="hub-tool">
             <div className="hub-tool-head">
               <span className="hub-tool-ic hub-tool-ic-indigo">
                 <IconeOutil type="calcul" size={30} />
@@ -295,7 +297,7 @@ export default function HomeMenu({
               <div className="hub-tool-body">
                 <div className="hub-tool-title">
                   <h3>Outils de Calcul &amp; Dimensionnement</h3>
-                  <span className="hub-badge hub-badge-indigo">3 Calculateurs</span>
+                  <span className="hub-badge hub-badge-indigo">1 sur 3 disponible</span>
                 </div>
                 <p>
                   Espace dédié aux calculs hydrauliques : débit &amp; DN de tuyauterie (&lt; 1,2 m/s),
@@ -304,15 +306,15 @@ export default function HomeMenu({
               </div>
             </div>
             <div className="hub-tool-actions">
-              <div className="hub-tool-btn hub-disabled">
+              <button type="button" className="hub-tool-btn hub-tool-ouvrir" onClick={onDimensionner}>
                 <b>1. Débit Q &amp; Circulateur</b>
-                <small>Puissance kW + ΔT → DN</small>
-              </div>
-              <div className="hub-tool-btn hub-disabled">
+                <small>Puissance → débit, HMT, modèle</small>
+              </button>
+              <div className="hub-tool-btn hub-disabled" aria-disabled="true">
                 <b>2. Vase &amp; Soupape</b>
                 <small>Calcul EN 12828</small>
               </div>
-              <div className="hub-tool-btn hub-disabled">
+              <div className="hub-tool-btn hub-disabled" aria-disabled="true">
                 <b>3. Abaques Tubes Acier</b>
                 <small>Pouces ↔ DN ↔ Litres/m</small>
               </div>

@@ -11,7 +11,12 @@ import {
 } from './regles';
 import './pompes.css';
 
+/** Circulateur retenu au dimensionnement : modèle, point calculé et repère. */
+export type DepartPompe = { pompeId: string; q: number; h: number; repere: string };
+
 type Props = {
+  depart?: DepartPompe;
+  onDimensionner: () => void;
   liste: ChoixPompe[];
   onChange: (liste: ChoixPompe[]) => void;
   onHome: () => void;
@@ -36,13 +41,14 @@ function CodePompe({ p }: { p: Pompe }): JSX.Element {
   return p.code ? <span className="pmp-code">{p.code}</span> : <span className="pmp-code pmp-code-vide">{p.consult ? 'Sur consultation' : 'Code à compléter'}</span>;
 }
 
-export default function PompesConfigurator({ liste, onChange, onHome, onDevis }: Props): JSX.Element {
-  const [cat, setCat] = useState<CategorieId>('collectif');
-  const [marque, setMarque] = useState<Marque>('Wilo');
-  const [gamme, setGamme] = useState(DEPART.gamme);
-  const [choix, setChoix] = useState<ChoixPompe>(() => choixPour(DEPART));
+export default function PompesConfigurator({ depart, onDimensionner, liste, onChange, onHome, onDevis }: Props): JSX.Element {
+  const debut = (depart && pompeDe(depart.pompeId)) || DEPART;
+  const [cat, setCat] = useState<CategorieId>(() => categorieDe(debut));
+  const [marque, setMarque] = useState<Marque>(debut.marque);
+  const [gamme, setGamme] = useState(debut.gamme);
+  const [choix, setChoix] = useState<ChoixPompe>(() => ({ ...choixPour(debut), ...(depart && { q: depart.q, h: depart.h, repere: depart.repere }) }));
   /** Point saisi par l'utilisateur : conservé quand on change de modèle. */
-  const [fixe, setFixe] = useState(false);
+  const [fixe, setFixe] = useState(Boolean(depart));
   const [seuls, setSeuls] = useState(false);
   const [dn, setDn] = useState(0);
   const [cherche, setCherche] = useState('');
@@ -146,10 +152,14 @@ export default function PompesConfigurator({ liste, onChange, onHome, onDevis }:
   return (
     <div className="config pmp">
       <div className="pmp-tete">
-        <button type="button" className="btn btn-sm" onClick={onHome}>← Accueil</button>
+        <button type="button" className="btn btn-sm" onClick={depart ? onDimensionner : onHome}>{depart ? '← Dimensionnement' : '← Accueil'}</button>
         <h2>Circulateurs / Relevage / Surpression</h2>
         <input className="pmp-recherche" type="search" placeholder="Code Cosmac, référence ou modèle" aria-label="Rechercher une pompe" value={cherche} onChange={(e) => setCherche(e.target.value)} />
       </div>
+
+      {!depart && (cat === 'collectif' || cat === 'domestique' || cat === 'ecs') && (
+        <button type="button" className="pmp-dim" onClick={onDimensionner}><b>Calculer le débit et la HMT</b><span>Le circulateur adapté est proposé d’après la puissance et la longueur du circuit</span></button>
+      )}
 
       <div className="pmp-categories" role="group" aria-label="Catégorie">
         {CATEGORIES.map((c) => (
