@@ -2,15 +2,15 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Catalog } from '../chaudieres-atlantic/catalogDb';
 import type { BallonAttributes, BallonVariant, RubisVariant } from './types';
+import { BesoinEtape, ResultatRubis } from './BesoinRubis';
+import { dimensionner, modelesDe } from './dimensionnement';
 import {
   normalizeRubisAnswers,
   rubisCirculatorChoices,
   rubisCode,
+  rubisPret,
   rubisConfigLabel,
-  rubisKwAt,
-  rubisPowerKw,
   type RubisAnswers,
-  type RubisTemperature,
   type RubisType,
 } from './rules';
 
@@ -23,8 +23,6 @@ type Props = {
   onDevis: () => void;
   boilerPower: number | null;
 };
-
-const TEMPERATURES: RubisTemperature[] = [80, 70, 65];
 
 const OUVERTURE_LABELS: Record<BallonAttributes['ouverture'], string> = {
   bride: 'Bride',
@@ -41,14 +39,6 @@ function fr(n: number): string {
   return String(n).replace('.', ',');
 }
 
-function kwKey(temperature: RubisTemperature): 'kw_80' | 'kw_70' | 'kw_65' {
-  return (`kw_${temperature}` as 'kw_80' | 'kw_70' | 'kw_65');
-}
-
-function m3hKey(temperature: RubisTemperature): 'm3h_80' | 'm3h_70' | 'm3h_65' {
-  return (`m3h_${temperature}` as 'm3h_80' | 'm3h_70' | 'm3h_65');
-}
-
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)];
 }
@@ -62,29 +52,26 @@ export default function RubisConfigurator({
   onDevis,
   boilerPower,
 }: Props) {
-  const a = normalizeRubisAnswers(answers, catalog);
+  const a = normalizeRubisAnswers(answers, catalog, boilerPower);
+  const d = dimensionner(a, catalog, boilerPower);
+  const pret = rubisPret(a, catalog, boilerPower);
   const [step, setStep] = useState(0);
 
   const update = (patch: Partial<RubisAnswers>): void => {
-    onChange(normalizeRubisAnswers({ ...a, ...patch }, catalog));
+    onChange(normalizeRubisAnswers({ ...a, ...patch }, catalog, boilerPower));
   };
 
   const steps =
     a.type === 'si'
-      ? (['Type', 'Modèle', 'Circulateurs', 'Ballon', 'Options'] as const)
-      : (['Type', 'Modèle', 'Circulateurs', 'Options'] as const);
+      ? (['Besoin', 'Modèle', 'Circulateurs', 'Ballon', 'Options'] as const)
+      : (['Besoin', 'Modèle', 'Circulateurs', 'Options'] as const);
   const safeStep = Math.min(step, steps.length - 1);
 
   const variants = catalog.rubis.filter((r) => r.attributes.type === a.type);
-  const minKw = a.puissanceEcs;
-  const visibleModels = minKw
-    ? variants.filter((v) => v.attributes[kwKey(a.temperature)] >= minKw)
-    : variants;
-
   // Un même modèle existe en plusieurs variantes (circulateurs) : on n'affiche qu'une carte par modèle.
   const series = new Map<string, RubisVariant[]>();
   const seenModeles = new Set<string>();
-  for (const v of visibleModels) {
+  for (const v of modelesDe(catalog, a.type)) {
     if (seenModeles.has(v.attributes.modele)) continue;
     seenModeles.add(v.attributes.modele);
     const key = v.attributes.serie || '—';
@@ -125,12 +112,9 @@ export default function RubisConfigurator({
       )
     : [];
 
-  const selectBallon = (b: BallonVariant | undefined): void => {
-    if (b) update({ ballonCode: b.code, ballonFourni: true });
+  const selectBallon = (b: BallonVariant | undefined, fixe = a.ballonFixe): void => {
+    if (b) update({ ballonCode: b.code, ballonFourni: true, ballonFixe: fixe });
   };
-
-  const rubisKw = rubisKwAt(a, catalog);
-  const rubisTotal = rubisPowerKw(a, catalog);
 
   return (
     <div className="config">
@@ -141,13 +125,7 @@ export default function RubisConfigurator({
         <span className="hint">Rubis Evo — producteur d’eau chaude sanitaire</span>
       </div>
 
-      <div className="info-banner">
-        <strong>Pour information :</strong> puissance chaudières{' '}
-        {boilerPower != null ? `${fr(boilerPower)} kW` : 'non sélectionnée'} • puissance Rubis Evo à{' '}
-        {a.temperature} °C primaire{' '}
-        {rubisTotal != null ? `${fr(rubisTotal)} kW (${a.qty} × ${fr(rubisKw ?? 0)} kW)` : '—'}.
-        Sans conclusion sur le dimensionnement.
-      </div>
+      <ResultatRubis a={a} d={d} catalog={catalog} boilerPower={boilerPower} update={update} />
 
       <div className="stepper">
         {steps.map((label, i) => (
@@ -184,6 +162,7 @@ export default function RubisConfigurator({
               </button>
             ))}
           </div>
+          <BesoinEtape a={a} d={d} update={update} />
           <p className="note">Duplex : nous consulter.</p>
         </section>
       )}
@@ -191,38 +170,12 @@ export default function RubisConfigurator({
       {safeStep === 1 && (
         <section className="card">
           <h2>Quel modèle ?</h2>
-          <Question title="Température primaire">
-            <div className="pills">
-              {TEMPERATURES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`pill ${a.temperature === t ? 'pill-on' : ''}`}
-                  onClick={() => update({ temperature: t })}
-                >
-                  {t} °C
-                </button>
-              ))}
-            </div>
-          </Question>
-          <Question title="Puissance ECS nécessaire (kW) — facultatif">
-            <input
-              type="number"
-              min={0}
-              step={1}
-              className="rubis-input"
-              placeholder="Masque les modèles trop faibles"
-              value={a.puissanceEcs ?? ''}
-              onChange={(e) => {
-                const v = e.target.value.trim();
-                update({ puissanceEcs: v === '' ? null : Math.max(0, Number(v) || 0) });
-              }}
-            />
-          </Question>
-          <p className="note">Valeurs pour un secondaire 10/60 °C.</p>
-          {series.size === 0 && (
-            <p className="hint">Aucun modèle ne couvre cette puissance ECS à cette température.</p>
-          )}
+          <p className="note">
+            {a.auto
+              ? 'Le modèle suit le calcul. Cliquer sur un autre modèle passe en choix manuel.'
+              : 'Choix manuel : le résultat en haut de page dit si le modèle couvre le besoin.'}
+          </p>
+          <p className="note">Valeurs à {a.temperature} °C primaire, secondaire 10/60 °C.</p>
           {[...series.entries()].map(([serie, list]) => (
             <Question key={serie} title={serie === '—' ? 'Modèles' : `Série ${serie}`}>
               <div className="power-grid rubis-grid">
@@ -230,12 +183,12 @@ export default function RubisConfigurator({
                   <button
                     key={v.code}
                     type="button"
-                    className={`power ${a.modele === v.attributes.modele ? 'power-on' : ''}`}
-                    onClick={() => update({ modele: v.attributes.modele })}
+                    className={`power ${pret && a.modele === v.attributes.modele ? 'power-on' : ''}`}
+                    onClick={() => update({ modele: v.attributes.modele, auto: false })}
                   >
                     <strong>{v.attributes.modele}</strong>
-                    <span>{fr(v.attributes[kwKey(a.temperature)])} kW</span>
-                    <span className="mono">{fr(v.attributes[m3hKey(a.temperature)])} m³/h</span>
+                    <span>{fr(v.attributes[`kw_${a.temperature}`])} kW</span>
+                    <span className="mono">{fr(v.attributes[`m3h_${a.temperature}`])} m³/h</span>
                   </button>
                 ))}
               </div>
@@ -276,11 +229,11 @@ export default function RubisConfigurator({
 
           <Question title="Nombre de Rubis Evo">
             <div className="counter">
-              <button type="button" onClick={() => update({ qty: a.qty - 1 })} disabled={a.qty <= 1}>
+              <button type="button" onClick={() => update({ qty: a.qty - 1, auto: false })} disabled={a.qty <= 1}>
                 −
               </button>
               <span className="counter-value">{a.qty} Rubis Evo</span>
-              <button type="button" onClick={() => update({ qty: a.qty + 1 })} disabled={a.qty >= 4}>
+              <button type="button" onClick={() => update({ qty: a.qty + 1, auto: false })} disabled={a.qty >= 4}>
                 +
               </button>
             </div>
@@ -305,7 +258,17 @@ export default function RubisConfigurator({
           </label>
 
           {!a.ballonFourni ? (
-            <p className="note">Ballon ECS à prévoir.</p>
+            <Question title="Volume du ballon prévu (litres)">
+              <input
+                type="number"
+                min={0}
+                step={50}
+                className="rubis-input"
+                aria-label="Volume du ballon prévu en litres"
+                value={a.volumeExistant ?? ''}
+                onChange={(e) => update({ volumeExistant: Number(e.target.value) || null })}
+              />
+            </Question>
           ) : (
             <>
               <Question title="Gamme">
@@ -315,7 +278,7 @@ export default function RubisConfigurator({
                       key={g}
                       type="button"
                       className={`pill ${cb?.gamme === g ? 'pill-on' : ''}`}
-                      onClick={() => selectBallon(ballons.find((b) => b.attributes.gamme === g))}
+                      onClick={() => selectBallon(ballons.find((b) => b.attributes.gamme === g), false)}
                     >
                       {g}
                     </button>
@@ -334,6 +297,7 @@ export default function RubisConfigurator({
                           ballons.find(
                             (b) => b.attributes.gamme === cb?.gamme && b.attributes.litres === l,
                           ),
+                          true,
                         )
                       }
                     >
@@ -399,7 +363,7 @@ export default function RubisConfigurator({
                 <div className="counter">
                   <button
                     type="button"
-                    onClick={() => update({ ballonQty: a.ballonQty - 1 })}
+                    onClick={() => update({ ballonQty: a.ballonQty - 1, ballonFixe: true })}
                     disabled={a.ballonQty <= 1}
                   >
                     −
@@ -407,7 +371,7 @@ export default function RubisConfigurator({
                   <span className="counter-value">{a.ballonQty} ballon(s)</span>
                   <button
                     type="button"
-                    onClick={() => update({ ballonQty: a.ballonQty + 1 })}
+                    onClick={() => update({ ballonQty: a.ballonQty + 1, ballonFixe: true })}
                     disabled={a.ballonQty >= 4}
                   >
                     +
@@ -426,7 +390,7 @@ export default function RubisConfigurator({
             label="Kit économies et performances"
             hint={
               catalog.getProduct('rubis-kit-eco')
-                ? `Réf. ${catalog.getProduct('rubis-kit-eco')?.reference}. Seulement avec un ballon qui a des emplacements de sonde au milieu et en bas (p. 236).`
+                ? `Réf. ${catalog.getProduct('rubis-kit-eco')?.reference}. Arrête les circulateurs hors pics : le calcul en tient compte. Seulement avec un ballon qui a des emplacements de sonde au milieu et en bas.`
                 : 'Seulement avec un ballon qui a des emplacements de sonde au milieu et en bas (p. 236).'
             }
             checked={a.kitEco}
@@ -457,7 +421,7 @@ export default function RubisConfigurator({
         >
           ← Précédent
         </button>
-        <span className="summary-chip">{rubisConfigLabel(a)}</span>
+        <span className="summary-chip">{pret ? rubisConfigLabel(a) : 'Rubis Evo à dimensionner'}</span>
         {safeStep < steps.length - 1 ? (
           <button
             type="button"
@@ -493,7 +457,7 @@ function refOf(catalog: Catalog, productId: string): string {
   return ref ? ` (réf. ${ref})` : '';
 }
 
-function Question({ title, children }: { title: string; children: ReactNode }) {
+export function Question({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="question">
       <div className="question-title">{title}</div>

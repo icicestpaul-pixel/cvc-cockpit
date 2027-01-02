@@ -308,8 +308,9 @@ export default function App() {
   // Module Rubis : ne modifie que ses propres lignes.
   useEffect(() => {
     if (!catalog) return;
-    const ra = answers.rubis ? normalizeRubisAnswers(answers.rubis, catalog) : null;
-    const generated = ra ? generateRubisLines(ra, catalog) : [];
+    const kW = boilerPowerKw(answers.chaudiere);
+    const ra = answers.rubis ? normalizeRubisAnswers(answers.rubis, catalog, kW) : null;
+    const generated = ra ? generateRubisLines(ra, catalog, kW) : [];
     setProject((p) => ({
       ...p,
       lines: mergeGenerated(p.lines, generated, catalog.getProduct, {
@@ -318,7 +319,7 @@ export default function App() {
         configLabel: ra ? rubisConfigLabel(ra) : '',
       }),
     }));
-  }, [answers.rubis, catalog]);
+  }, [answers.rubis, answers.chaudiere, catalog]);
 
   // Module radiateurs : catalogue lu à la demande, puis ne modifie que ses propres lignes.
   const radUtile = view === 'radiateurs' || answers.radiateurs.length > 0;
@@ -387,7 +388,8 @@ export default function App() {
     const out: string[] = [];
     if (answers.chaudiere) out.push(...generateWarnings(normalizeAnswers(answers.chaudiere)));
     if (answers.rubis) {
-      out.push(...generateRubisWarnings(normalizeRubisAnswers(answers.rubis, catalog)));
+      const kW = boilerPowerKw(answers.chaudiere);
+      out.push(...generateRubisWarnings(normalizeRubisAnswers(answers.rubis, catalog, kW), catalog, kW));
     }
     if (radCat) out.push(...alertesRadiateurs(answers.radiateurs, radCat));
     out.push(...alertesVannes(answers.vannes));
@@ -635,7 +637,7 @@ export default function App() {
   function openRubis(): void {
     setAnswers((prev) => ({
       ...prev,
-      rubis: normalizeRubisAnswers(prev.rubis ?? DEFAULT_RUBIS, catalog),
+      rubis: normalizeRubisAnswers(prev.rubis ?? DEFAULT_RUBIS, catalog, boilerPowerKw(prev.chaudiere)),
     }));
     setView('rubis');
   }
