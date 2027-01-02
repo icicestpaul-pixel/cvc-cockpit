@@ -157,6 +157,8 @@ type Props = {
   nbRadiateurs: number;
   onVannes: () => void;
   nbVannes: number;
+  onPompes: () => void;
+  nbPompes: number;
   onListing: () => void;
   nbLignes: number;
 };
@@ -171,6 +173,8 @@ export default function HomeMenu({
   nbRadiateurs,
   onVannes,
   nbVannes,
+  onPompes,
+  nbPompes,
   onListing,
   nbLignes,
 }: Props) {
@@ -199,7 +203,7 @@ export default function HomeMenu({
           </div>
           <div className="hub-quote-name">Pack en cours</div>
           <div className="hub-quote-stats">
-            {nbLignes} poste(s) • {nbRadiateurs} radiateur(s) • {nbVannes} vanne(s)
+            {nbLignes} poste(s) • {nbRadiateurs} radiateur(s) • {nbVannes} vanne(s) • {nbPompes} pompe(s)
           </div>
           <div className="hub-quote-actions">
             <button type="button" className="hub-btn hub-btn-emerald" onClick={onListing}>
@@ -280,25 +284,25 @@ export default function HomeMenu({
             </div>
           </button>
 
-          <div className="hub-card hub-empty hub-emerald" aria-disabled="true">
+          <button type="button" className="hub-card hub-emerald" onClick={onPompes}>
             <div className="hub-card-top">
               <span className="hub-thumb">
                 <IconeOutil type="pompe" />
               </span>
-              <span className="hub-badge hub-badge-emerald">Wilo • Grundfos</span>
+              <span className="hub-badge hub-badge-emerald">Wilo • Grundfos 3D</span>
             </div>
             <div>
-              <h3>Circulateurs Collectifs 3D</h3>
+              <h3>Circulateurs / Relevage / Surpression</h3>
               <p>
-                Stratos / Yonos MAXO &amp; MAGNA1 / MAGNA3 (simples, doubles ou sanitaires), unions ou
-                brides + joints et équivalences.
+                Stratos, Yonos, MAGNA, TP, Rexa, Unilift : équivalence Wilo et Grundfos au point de
+                fonctionnement, courbe de la pompe, 3D animée et kit de raccordement.
               </p>
             </div>
             <div className="hub-card-foot">
-              <span>Aucun élément disponible</span>
-              <span className="hub-soon">Bientôt</span>
+              <span>Choisir une pompe{nbPompes > 0 ? ` (${nbPompes})` : ''}</span>
+              <span>→</span>
             </div>
-          </div>
+          </button>
 
           <button type="button" className="hub-card hub-orange" onClick={onRadiateurs}>
             <div className="hub-card-top">

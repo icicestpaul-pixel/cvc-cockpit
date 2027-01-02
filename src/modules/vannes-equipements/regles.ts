@@ -450,3 +450,6 @@ export function alertesVannes(liste: ChoixVanne[]): string[] {
   }
   return [...new Set(out)];
 }
+
+/** Brides, joints ACS rose et boulons : repris par le module circulateurs. */
+export { pBride, pBoulon, pJoint };

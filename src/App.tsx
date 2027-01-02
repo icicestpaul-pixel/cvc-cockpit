@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import {
   addManualLine,
@@ -34,6 +34,7 @@ import {
   produitVanne,
   type ChoixVanne,
 } from './modules/vannes-equipements/regles';
+import { alertesPompes, configLabelPompes, genererPompes, lirePompes, produitPompe, type ChoixPompe } from './modules/pompes/regles';
 import Welcome from './Welcome';
 import HomeMenu, { CategorieIcon, MarqueChip } from './HomeMenu';
 import DemandePrixModal from './modules/radiateurs/DemandePrixModal';
@@ -78,6 +79,10 @@ const BOILER_MODULE_ID = 'chaudieres-atlantic';
 const RUBIS_MODULE_ID = 'rubis-atlantic';
 const RADIATEURS_MODULE_ID = 'radiateurs-finimetal';
 const VANNES_MODULE_ID = 'vannes-equipements';
+const POMPES_MODULE_ID = 'pompes';
+
+/** Chargé à l'ouverture de la catégorie : la 3D n'alourdit pas l'accueil. */
+const PompesConfigurator = lazy(() => import('./modules/pompes/PompesConfigurator'));
 
 /** Radiateurs et robinetterie : lus dans Supabase seulement quand on en a besoin. */
 async function chargerRadiateurs(): Promise<CatalogueRadiateurs> {
@@ -117,20 +122,21 @@ type ProjectAnswers = {
   rubis: RubisAnswers | null;
   radiateurs: ChoixRadiateur[];
   vannes: ChoixVanne[];
+  pompes: ChoixPompe[];
   demande: DemandePrix;
 };
 
-const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateurs: [], vannes: [], demande: DEMANDE_VIDE };
+const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateurs: [], vannes: [], pompes: [], demande: DEMANDE_VIDE };
 
 type Persisted = { project: Project; answers: ProjectAnswers; cloudId: string | null };
 
-type View = 'home' | 'boiler' | 'rubis' | 'radiateurs' | 'vannes' | 'listing';
+type View = 'home' | 'boiler' | 'rubis' | 'radiateurs' | 'vannes' | 'pompes' | 'listing';
 
 /** Convertit les anciennes réponses (chaudière seule) vers la structure { chaudiere, rubis }. */
 function parseAnswers(raw: unknown): ProjectAnswers {
   if (!raw || typeof raw !== 'object') return REPONSES_VIDES;
   const obj = raw as Record<string, unknown>;
-  if ('chaudiere' in obj || 'rubis' in obj || 'radiateurs' in obj || 'vannes' in obj) {
+  if ('chaudiere' in obj || 'rubis' in obj || 'radiateurs' in obj || 'vannes' in obj || 'pompes' in obj) {
     const ch = obj.chaudiere;
     const rb = obj.rubis;
     return {
@@ -141,6 +147,7 @@ function parseAnswers(raw: unknown): ProjectAnswers {
       rubis: rb && typeof rb === 'object' ? (rb as RubisAnswers) : null,
       radiateurs: Array.isArray(obj.radiateurs) ? (obj.radiateurs as ChoixRadiateur[]) : [],
       vannes: Array.isArray(obj.vannes) ? (obj.vannes as ChoixVanne[]) : [],
+      pompes: lirePompes(obj.pompes),
       demande: { ...DEMANDE_VIDE, ...(obj.demande as Partial<DemandePrix> | undefined) },
     };
   }
@@ -187,6 +194,7 @@ type PackGroupKey =
   | 'radiateur'
   | 'robinetterie'
   | 'vannes'
+  | 'pompes'
   | 'raccord'
   | 'libre';
 
@@ -201,6 +209,7 @@ const PACK_GROUPS: { key: PackGroupKey; label: string }[] = [
   { key: 'radiateur', label: 'Radiateurs' },
   { key: 'robinetterie', label: 'Robinetterie de radiateur' },
   { key: 'vannes', label: 'Vannes et équipements' },
+  { key: 'pompes', label: 'Circulateurs, relevage, surpression' },
   { key: 'raccord', label: 'Raccords et bouchons' },
   { key: 'libre', label: 'Lignes libres' },
 ];
@@ -209,6 +218,7 @@ function packGroupOf(line: BomLine, catalog: Catalog | null): PackGroupKey {
   if (line.manual || 'manual' in line.origin) return 'libre';
   if (line.origin.moduleId === RADIATEURS_MODULE_ID) return groupeRadiateur(line.productId);
   if (line.origin.moduleId === VANNES_MODULE_ID) return 'vannes';
+  if (line.origin.moduleId === POMPES_MODULE_ID) return 'pompes';
   const cat = line.productId ? catalog?.getProduct(line.productId)?.category : undefined;
   switch (cat) {
     case 'chaudiere':
@@ -344,6 +354,19 @@ export default function App() {
     }));
   }, [answers.vannes]);
 
+  // Module circulateurs, relevage, surpression : données locales, ne modifie que ses propres lignes.
+  useEffect(() => {
+    const generated = genererPompes(answers.pompes);
+    setProject((p) => ({
+      ...p,
+      lines: mergeGenerated(p.lines, generated, produitPompe, {
+        moduleId: POMPES_MODULE_ID,
+        moduleLabel: 'Circulateurs, relevage, surpression',
+        configLabel: configLabelPompes(answers.pompes),
+      }),
+    }));
+  }, [answers.pompes]);
+
   useEffect(() => {
     void currentSession().then((s) => setUserEmail(s?.user.email ?? null));
     const unsubscribe = onAuthChange((s) => {
@@ -367,6 +390,7 @@ export default function App() {
     }
     if (radCat) out.push(...alertesRadiateurs(answers.radiateurs, radCat));
     out.push(...alertesVannes(answers.vannes));
+    out.push(...alertesPompes(answers.pompes));
     return out;
   }, [answers, catalog, radCat]);
 
@@ -497,6 +521,7 @@ export default function App() {
           rubis: answers.rubis,
           radiateurs: answers.radiateurs,
           vannes: answers.vannes,
+          pompes: answers.pompes,
           demande: answers.demande,
         },
         lines: project.lines,
@@ -889,6 +914,16 @@ export default function App() {
         </button>
         <button
           type="button"
+          className={`nav-item ${view === 'pompes' ? 'nav-active' : ''}`}
+          onClick={() => {
+            setNavOpen(false);
+            setView('pompes');
+          }}
+        >
+          Circulateurs &amp; Relevage
+        </button>
+        <button
+          type="button"
           className={`nav-item ${view === 'listing' ? 'nav-active' : ''}`}
           onClick={goPack}
         >
@@ -1124,6 +1159,15 @@ export default function App() {
                 onDevis={goPack}
               />
             )
+          ) : view === 'pompes' ? (
+            <Suspense fallback={<p className="empty">Chargement du configurateur…</p>}>
+              <PompesConfigurator
+                liste={answers.pompes}
+                onChange={(pompes) => setAnswers((prev) => ({ ...prev, pompes }))}
+                onHome={() => setView('home')}
+                onDevis={goPack}
+              />
+            </Suspense>
           ) : view === 'vannes' ? (
             <VannesConfigurator
               liste={answers.vannes}
@@ -1161,7 +1205,7 @@ export default function App() {
                       if (project.lines.length === 0) return;
                       if (window.confirm('Vider le pack ? Toutes les lignes seront effacées.')) {
                         setProject((p) => ({ ...p, lines: [] }));
-                        setAnswers((prev) => ({ ...prev, chaudiere: null, rubis: null, radiateurs: [], vannes: [] }));
+                        setAnswers((prev) => ({ ...prev, chaudiere: null, rubis: null, radiateurs: [], vannes: [], pompes: [] }));
                         setView('home');
                       }
                     }}
@@ -1284,6 +1328,8 @@ export default function App() {
               onRubis={openRubis}
               onRadiateurs={() => setView('radiateurs')}
               nbRadiateurs={answers.radiateurs.length}
+              onPompes={() => setView('pompes')}
+              nbPompes={answers.pompes.length}
               onVannes={() => setView('vannes')}
               nbVannes={answers.vannes.length}
               onListing={goPack}
