@@ -1223,15 +1223,6 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    id="demande"
-                    className="btn btn-primary btn-sm"
-                    disabled={activeCount === 0}
-                    onClick={() => setShowDemande(true)}
-                  >
-                    Demande de prix
-                  </button>
-                  <button
-                    type="button"
                     className="btn btn-ghost btn-sm"
                     onClick={() => {
                       if (project.lines.length === 0) return;
@@ -1298,6 +1289,23 @@ export default function App() {
                       </Fragment>
                     ))
                   )}
+                  <footer className="listing-foot">
+                    <span className="listing-foot-info">
+                      {activeCount} ligne(s) • {totalUnits} unité(s)
+                      <span className="listing-foot-hint">
+                        Le PDF reprend toutes les références du listing.
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      id="demande"
+                      className="btn btn-primary listing-cta"
+                      disabled={activeCount === 0}
+                      onClick={() => setShowDemande(true)}
+                    >
+                      Demande de prix
+                    </button>
+                  </footer>
                 </section>
 
                 <aside className="listing-aside">
