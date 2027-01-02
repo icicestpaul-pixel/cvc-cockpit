@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { DiametreRob, ModeRobinet, SupportRadiateur } from './regles';
+import type { DiametreRob, Forme, ModeRobinet, SupportRadiateur } from './regles';
 
 /** Modèle 3D d'un radiateur Finimetal : même rendu que le configurateur COSMAC (une unité = 1 m). */
 export type Params3D = {
@@ -9,7 +9,7 @@ export type Params3D = {
   /** Nombre de panneaux (Reggane 11/21/22/33) ou d'éléments (Lamella). */
   panneaux: number; elements: number;
   ral: string;
-  rob: { mode: ModeRobinet; dia: DiametreRob; forme: 'EQ' | 'DR' };
+  rob: { mode: ModeRobinet; dia: DiametreRob; forme: Forme };
   support: SupportRadiateur;
   /** Fixation retenue (R_INC, R_MCW, L_V25, L_PV, L_PA…) ou null si aucune. */
   fixId: string | null;
@@ -229,7 +229,7 @@ export function construireRadiateur3D(G: THREE.Group, p: Params3D): { L: number;
   if (equipe) {
     const e = rob.dia === '3/8' ? 0.85 : rob.dia === '3/4' ? 1.25 : 1;
     const nickel = mat(0xc9cdd2, 0.22, 0.75), blanc = mat(0xf4f4f0, 0.4), cuivre = mat(0xb5653a, 0.35, 0.7);
-    const adapt = rob.dia === '3/4' ? 0.026 : 0.006, eq = rob.forme === 'EQ';
+    const adapt = rob.dia === '3/4' ? 0.026 : 0.006, droit = rob.forme === 'd';
     orifices.forEach(([y, z], k) => {
       const py = y0 + y, x0 = -L / 2 - adapt, cx = x0 - 0.045 * e;
       cyl(rob.dia === '3/4' ? 0.018 : 0.0135, adapt + 0.004, 'x', rob.dia === '3/4' ? sombre : laiton, -L / 2 - adapt / 2, py, z, 8);
@@ -238,11 +238,13 @@ export function construireRadiateur3D(G: THREE.Group, p: Params3D): { L: number;
       poser(new THREE.Mesh(new THREE.SphereGeometry(0.0135 * e, 20, 14), nickel), cx, py, z);
       cyl(0.0125 * e, 0.024 * e, 'z', nickel, cx, py, z + 0.012 * e);
       const tube = 0.0075 * e;
-      if (eq) {
+      if (!droit) {
         const fond = Math.max(0.01, z);
         cyl(0.0125 * e, Math.min(0.022 * e, fond), 'z', nickel, cx, py, z - Math.min(0.022 * e, fond) / 2);
         cyl(tube, fond, 'z', cuivre, cx, py, z - fond / 2);
         cyl(0.02 * e, 0.004, 'z', blanc, cx, py, 0.003, 28);
+        // Équerre inversé : le tube descend aussi le long du mur.
+        if (rob.forme === 'i') cyl(tube, py, 'y', cuivre, cx, py / 2, 0.005);
       } else {
         cyl(0.0125 * e, 0.026 * e, 'x', nickel, cx - 0.013 * e, py, z);
         cyl(tube, 0.05, 'x', cuivre, cx - 0.026 * e - 0.025, py, z);

@@ -534,6 +534,7 @@ export function kit(x: ChoixRadiateur, cat: CatalogueRadiateurs): PieceKit[] {
     const o = OFFRE[r.c][r.marque];
     if (r.tete && r.tete !== '-') out.push({ code: r.tete, n: 1, lot: 1 });
     out.push({ code: r.corps, n: 1, lot: 1 });
+    // Retour : raccord droit (té) pour un corps droit, raccord équerre (coude) pour équerre et équerre inversé.
     const retour = r.forme === 'd' ? o.rd : o.re;
     if (r.c === 'L' && ROBINETTERIE[r.corps].role !== 'kit+' && retour) out.push({ code: retour, n: 1, lot: 1 });
     if (r.tube) out.push({ code: r.tube, n: 2, lot: ROBINETTERIE[r.tube].lot });
