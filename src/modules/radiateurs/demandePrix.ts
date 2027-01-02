@@ -63,6 +63,24 @@ export async function telechargerDemande(
     styles: { font: 'helvetica', fontSize: 9, cellPadding: 2, textColor: noir, lineColor: trait, lineWidth: { bottom: 0.2 } },
     headStyles: { fillColor: navy, textColor: 255, fontStyle: 'bold' as const },
   };
+  // Colonne Référence : assez large pour que chaque référence tienne sur une seule ligne.
+  doc.setFont('helvetica', 'normal').setFontSize(9);
+  const largeurRef = Math.max(
+    38,
+    ...groupes.flatMap(([, ls]) => ls.map((l) => doc.getTextWidth(txt(l.reference || '-')) + 5)),
+  );
+  // Largeur limitée à 64 mm pour laisser de la place à la désignation ; au-delà, la police de la référence baisse un peu.
+  let refWidth = Math.min(64, Math.ceil(largeurRef));
+  let refFont = 9;
+  if (largeurRef > refWidth) {
+    const brut = (9 * (refWidth - 5)) / (largeurRef - 5);
+    if (brut < 6.5) {
+      refWidth = Math.min(84, Math.ceil(largeurRef));
+      refFont = Math.max(5.5, Math.floor(((9 * (refWidth - 5)) / (largeurRef - 5)) * 10) / 10);
+    } else {
+      refFont = Math.floor(brut * 10) / 10;
+    }
+  }
   let i = 0;
   autoTable(doc, {
     ...commun, startY: y + 2,
@@ -75,7 +93,7 @@ export async function telechargerDemande(
     showFoot: 'lastPage',
     footStyles: { textColor: navy, fontStyle: 'bold', lineColor: trait, lineWidth: 0.2 },
     columnStyles: {
-      0: { cellWidth: 9 }, 1: { cellWidth: 38 }, 3: { halign: 'right', cellWidth: 13 },
+      0: { cellWidth: 9 }, 1: { cellWidth: refWidth, fontSize: refFont }, 3: { halign: 'right', cellWidth: 13 },
       4: { cellWidth: 23, lineWidth: { bottom: 0.2, left: 0.2 } }, 5: { cellWidth: 26, lineWidth: { bottom: 0.2, left: 0.2 } },
     },
     didParseCell: (c) => { if (c.section === 'head' && c.column.index > 2) c.cell.styles.halign = 'right'; },
