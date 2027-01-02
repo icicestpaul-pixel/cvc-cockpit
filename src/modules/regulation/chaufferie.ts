@@ -1,6 +1,7 @@
 import { maxV3vCircuits, type BoilerAnswers } from '../chaudieres-atlantic/rules';
 import { pompeDe, type ChoixPompe } from '../pompes/regles';
 import type { ChoixRadiateur } from '../radiateurs/regles';
+import type { ReseauChauffage } from './reseaux';
 import { SERVO_PAR_ID, VANNE_PAR_ID } from './donnees';
 import {
   BESOIN_DEFAUT, PREF_DEFAUT, choixAppareil, choixVanne, debitDe, evaluer, fr, nouvelId, perteVanne, proposer,
@@ -9,24 +10,27 @@ import {
 
 /** Lien entre la régulation et le reste de la chaufferie : chaudières, circulateurs, radiateurs. */
 
-export type EtatChaufferie = { chaudiere: BoilerAnswers | null; rubis: boolean; pompes: ChoixPompe[]; radiateurs: ChoixRadiateur[]; regulation: ChoixRegul[] };
-export type Modif = { chaudiere?: BoilerAnswers; regulation?: ChoixRegul[] };
-export type ActionChaufferie = { label: string; modif?: Modif; aller?: 'pompes' | 'regulation' | 'boiler' };
+export type EtatChaufferie = { chaudiere: BoilerAnswers | null; rubis: boolean; pompes: ChoixPompe[]; radiateurs: ChoixRadiateur[]; regulation: ChoixRegul[]; reseaux: ReseauChauffage[] };
+export type Modif = { chaudiere?: BoilerAnswers; regulation?: ChoixRegul[]; pompes?: ChoixPompe[]; reseaux?: ReseauChauffage[] };
+export type ActionChaufferie = { label: string; modif?: Modif; aller?: 'pompes' | 'regulation' | 'boiler' | 'reseaux' };
 export type PointChaufferie = { id: string; niveau: 'action' | 'option' | 'ok'; titre: string; detail: string; actions: ActionChaufferie[] };
-export type Reseau = { nom: string; choix?: ChoixRegul; pompe?: ChoixPompe };
+/** direct : réseau sans vanne 3 voies, c'est voulu. */
+export type Reseau = { nom: string; choix?: ChoixRegul; pompe?: ChoixPompe; direct?: boolean };
 export type Analyse = { reseaux: Reseau[]; points: PointChaufferie[] };
 
 const s = (n: number): string => (n > 1 ? 's' : '');
 const etendre = <T extends { qty: number }>(l: T[]): T[] => l.flatMap((x) => Array.from({ length: Math.min(12, Math.max(1, Math.round(x.qty))) }, () => x));
-const vannesReseau = (l: ChoixRegul[]): ChoixRegul[] => l.filter((x) => x.type === 'vanne' && x.reseau && VANNE_PAR_ID.get(x.ref)?.voies === 3);
+export const vannesReseau = (l: ChoixRegul[]): ChoixRegul[] => l.filter((x) => x.type === 'vanne' && x.reseau && VANNE_PAR_ID.get(x.ref)?.voies === 3);
 const nomChaudiere = (c: BoilerAnswers): string => (c.family === 'varmax' ? 'Varmax 2' : 'Varfree Evo');
-const pompesChauffage = (l: ChoixPompe[]): ChoixPompe[] => l.filter((x) => pompeDe(x.pompeId)?.usage === 'chauffage');
+export const pompesChauffage = (l: ChoixPompe[]): ChoixPompe[] => l.filter((x) => pompeDe(x.pompeId)?.usage === 'chauffage');
+
+const pompesLibres = (e: EtatChaufferie): ChoixPompe[] => pompesChauffage(e.pompes).filter((x) => !x.reseauId);
 
 /** Besoin d'un réseau : débit du circulateur s'il est choisi, sinon part de la puissance des chaudières. */
 export function besoinReseau(e: EtatChaufferie, rang: number, total: number): Besoin {
   const r = e.radiateurs.find((x) => x.te && x.ts && x.te > x.ts);
   const [te, ts] = [r?.te ?? 70, r?.ts ?? 50];
-  const pompe = etendre(pompesChauffage(e.pompes))[rang];
+  const pompe = etendre(pompesLibres(e))[rang];
   const base = { ...BESOIN_DEFAUT.melange, te, ts, tch: Math.max(80, te) };
   if (pompe) return { ...base, q: pompe.q, kW: Math.round((pompe.q * (te - ts)) / 0.086) / 10, dpMax: Math.round(Math.max(10, pompe.h * 9.81)) };
   const w = e.radiateurs.length && e.radiateurs.every((x) => x.besoin) ? e.radiateurs.reduce((n, x) => n + (x.besoin ?? 0) * x.qty, 0) / 1000 : 0;
@@ -36,7 +40,7 @@ export function besoinReseau(e: EtatChaufferie, rang: number, total: number): Be
 
 function vanneProposee(e: EtatChaufferie, rang: number, total: number): ChoixRegul {
   const besoin = besoinReseau(e, rang, total);
-  const pompe = etendre(pompesChauffage(e.pompes))[rang];
+  const pompe = etendre(pompesLibres(e))[rang];
   return choixVanne(proposer('melange', besoin, PREF_DEFAUT.melange, 1)[0], 'melange', besoin, { id: nouvelId(), repere: pompe?.repere || `Réseau ${rang + 1}` });
 }
 const decrire = (x: ChoixRegul): string => {
@@ -49,12 +53,15 @@ export function analyser(e: EtatChaufferie): Analyse {
   const points: PointChaufferie[] = [];
   const ch = e.chaudiere;
   const vannes = etendre(vannesReseau(e.regulation));
-  const pompes = etendre(pompesChauffage(e.pompes));
   const declares = ch?.v3vCircuits ?? 0;
-  const total = Math.max(declares, vannes.length);
-  const reste = [...pompes];
+  // Réseaux décrits un par un, puis vannes et circulateurs choisis sur leurs pages, puis circuits déclarés encore vides.
+  const lies: Reseau[] = e.reseaux.map((r) => ({ nom: r.nom, direct: !r.melange, choix: e.regulation.find((x) => x.reseauId === r.id), pompe: e.pompes.find((x) => x.reseauId === r.id) })).filter((r) => r.choix || r.pompe);
+  const libres = vannes.filter((x) => !x.reseauId);
+  const reste = etendre(pompesLibres(e));
+  const autres = Math.max(0, declares - vannes.length) + libres.length;
   const prendrePompe = (repere: string): ChoixPompe | undefined => { const i = repere ? reste.findIndex((p) => p.repere && p.repere === repere) : -1; return i >= 0 ? reste.splice(i, 1)[0] : undefined; };
-  const reseaux: Reseau[] = Array.from({ length: total }, (_, i) => ({ nom: vannes[i]?.repere || `Réseau ${i + 1}`, choix: vannes[i], pompe: prendrePompe(vannes[i]?.repere ?? '') }));
+  const reseaux: Reseau[] = [...lies, ...Array.from({ length: autres }, (_, i): Reseau => ({ nom: libres[i]?.repere || `Réseau ${lies.length + i + 1}`, choix: libres[i], pompe: prendrePompe(libres[i]?.repere ?? '') }))];
+  const total = reseaux.length;
   for (const r of reseaux) r.pompe ??= reste.shift();
   const nb = (test: (ref: string) => boolean): number => e.regulation.filter((x) => x.type === 'appareil' && test(x.ref)).reduce((n, x) => n + x.qty, 0);
   const rvl = nb((r) => r.startsWith('RVL48'));
@@ -64,11 +71,11 @@ export function analyser(e: EtatChaufferie): Analyse {
 
   if (ch && declares > vannes.length) {
     const n = declares - vannes.length;
-    const ajout = Array.from({ length: n }, (_, i) => vanneProposee(e, vannes.length + i, declares));
+    const ajout = Array.from({ length: n }, (_, i) => vanneProposee(e, libres.length + i, declares));
     points.push({
       id: 'manque', niveau: 'action', titre: `${n} vanne${s(n)} 3 voies motorisée${s(n)} à ajouter`,
       detail: `La ${nomChaudiere(ch)} est prévue avec ${declares} circuit${s(declares)} à vanne 3 voies, le listing ${vannes.length ? `n’en contient que ${vannes.length}` : 'n’en contient pas'}. Proposition : ${resume(ajout)}.`,
-      actions: [{ label: n > 1 ? `Ajouter les ${n} vannes` : 'Ajouter la vanne', modif: { regulation: [...e.regulation, ...ajout] } }, { label: 'Choisir moi-même', aller: 'regulation' }],
+      actions: [{ label: n > 1 ? `Ajouter les ${n} vannes` : 'Ajouter la vanne', modif: { regulation: [...e.regulation, ...ajout] } }, { label: 'Définir réseau par réseau', aller: 'reseaux' }],
     });
   }
   if (ch && vannes.length > declares) {
@@ -102,6 +109,10 @@ export function analyser(e: EtatChaufferie): Analyse {
       actions: [{ label: 'Ajouter vanne et module', modif: { chaudiere: { ...ch, v3vCircuits: 1 }, regulation: [...e.regulation, { ...ajout, repere: 'Radiateurs' }] } }],
     });
   }
+  if (ch && total === 0) points.push({
+    id: 'definir', niveau: 'option', titre: e.reseaux.length ? 'Réseaux en cours, pas encore au projet' : 'Ajouter les réseaux de chauffage',
+    detail: 'Réseau par réseau : débit, HMT, circulateur Wilo ou Grundfos et vanne 3 voies.', actions: [{ label: e.reseaux.length ? 'Continuer' : 'Définir les réseaux', aller: 'reseaux' }],
+  });
   // Commande compatible avec le module de la chaudière : 230 V, 3 points.
   const pilotees = ch ? vannesReseau(e.regulation).slice(0, maxV3vCircuits(ch.family)) : [];
   const mauvaises = pilotees.filter((x) => { const sv = SERVO_PAR_ID.get(x.servo); const v = VANNE_PAR_ID.get(x.ref); return v?.integre ? !(v.integre.tension !== '24' && v.integre.signaux.includes('3pts')) : !sv || sv.tension !== '230' || !sv.signaux.includes('3pts'); });
@@ -119,11 +130,16 @@ export function analyser(e: EtatChaufferie): Analyse {
       actions: change ? [{ label: 'Mettre un servomoteur 230 V, 3 points', modif: { regulation: corrige } }] : [{ label: 'Changer la vanne', aller: 'regulation' }],
     });
   }
+  const sansVanne = lies.filter((r) => !r.direct && !r.choix);
+  if (sansVanne.length) points.push({
+    id: 'vanne', niveau: 'action', titre: `Vanne 3 voies manquante : ${sansVanne.map((r) => r.nom).join(', ')}`,
+    detail: 'Ce réseau est prévu en mélange, mais sa vanne n’est plus au listing.', actions: [{ label: 'Compléter le réseau', aller: 'reseaux' }],
+  });
   const sansPompe = reseaux.filter((r) => !r.pompe).length;
   if (sansPompe) points.push({
     id: 'pompe', niveau: 'action', titre: `${sansPompe} circulateur${s(sansPompe)} de réseau à choisir`,
-    detail: `Un circulateur se place après chaque vanne 3 voies. ${reseaux.filter((r) => !r.pompe).map((r) => (r.choix ? `${r.nom} : ${fr(r.choix.besoin.q)} m³/h` : r.nom)).join(' ; ')}.`,
-    actions: [{ label: 'Choisir un circulateur', aller: 'pompes' }],
+    detail: `Indiquez le débit et la HMT de chaque réseau : un circulateur Wilo ou Grundfos est proposé. ${reseaux.filter((r) => !r.pompe).map((r) => (r.choix ? `${r.nom} : ${fr(r.choix.besoin.q)} m³/h` : r.nom)).join(' ; ')}.`,
+    actions: [{ label: 'Choisir par réseau', aller: 'reseaux' }],
   });
   if (ch && ch.qty > 1 && ch.family === 'varmax' && !e.regulation.some((x) => x.type === 'vanne' && x.usage === 'isolement')) {
     const besoin: Besoin = { ...BESOIN_DEFAUT.isolement, kW: ch.kW, q: Math.round(debitDe(ch.kW, 80, 60) * 100) / 100 };
@@ -135,12 +151,12 @@ export function analyser(e: EtatChaufferie): Analyse {
     });
   }
   if (e.rubis) points.push({ id: 'rubis', niveau: 'ok', titre: 'Rubis Evo : rien à ajouter', detail: 'La vanne 3 voies de mélange et sa régulation sont déjà comprises dans la production d’eau chaude.', actions: [] });
-  const bons = reseaux.filter((r) => r.choix && r.pompe).length;
-  if (bons && bons === total && !points.some((p) => p.niveau === 'action')) points.unshift({ id: 'complet', niveau: 'ok', titre: `${total} réseau${total > 1 ? 'x complets' : ' complet'}`, detail: 'Vanne 3 voies, servomoteur, régulation et circulateur sont au listing.', actions: [] });
+  const bons = reseaux.filter((r) => (r.choix || r.direct) && r.pompe).length;
+  if (bons && bons === total && !points.some((p) => p.niveau === 'action')) points.unshift({ id: 'complet', niveau: 'ok', titre: `${total} réseau${total > 1 ? 'x complets' : ' complet'}`, detail: 'Circulateurs, vannes 3 voies, servomoteurs et régulation sont au listing.', actions: [] });
   return { reseaux, points };
 }
 
 export const alertesChaufferie = (e: EtatChaufferie): string[] => analyser(e).points.filter((p) => p.niveau === 'action').map((p) => `Chaufferie : ${p.titre.charAt(0).toLowerCase()}${p.titre.slice(1)}.`);
 
 /** Réseaux pour la vue 3D de l'installation. */
-export const reseauxScene = (a: Analyse): { nom: string; vanne: string; servo: string; pompe: string }[] => a.reseaux.map((r) => ({ nom: r.nom, vanne: r.choix?.ref ?? '', servo: r.choix?.servo ?? '', pompe: r.pompe?.pompeId ?? '' }));
+export const reseauxScene = (a: Analyse): { nom: string; vanne: string; servo: string; pompe: string; direct?: boolean }[] => a.reseaux.map((r) => ({ nom: r.nom, vanne: r.choix?.ref ?? '', servo: r.choix?.servo ?? '', pompe: r.pompe?.pompeId ?? '', direct: r.direct && !r.choix }));

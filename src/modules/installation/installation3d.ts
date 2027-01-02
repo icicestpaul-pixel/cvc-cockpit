@@ -11,7 +11,7 @@ import { construireVanne } from '../regulation/vannes3d';
 
 export type LigneScene = { key: string; id: string; name: string; ref: string; qty: number; removed: boolean; obsolete: boolean; manual: boolean; module?: string };
 /** Réseau de chauffage : vanne 3 voies, servomoteur et circulateur choisis (identifiants des modules, vide = à prévoir). */
-export type ReseauScene = { nom: string; vanne: string; servo: string; pompe: string };
+export type ReseauScene = { nom: string; vanne: string; servo: string; pompe: string; direct?: boolean };
 export type ReglagesScene = { kW: number; flue: string; reseaux?: ReseauScene[] };
 type P3 = [number, number, number];
 type Raccords = { dep: number; ret: number; fum: number; d: number };
@@ -291,18 +291,20 @@ export function implanter(lignes: LigneScene[], a: ReglagesScene) {
       const k = !v ? 1 : v.dn <= 32 ? 2.2 : v.dn <= 50 ? 1.9 : v.dn <= 80 ? 1.35 : 1, rv = v ? Math.max(0.02, (v.dn / 2000) * k + 0.003) : 0.025;
       const demi = !v ? 0.14 : 0.1 * k * (v.racc === 'bride' ? 1.97 + v.dn * 0.013 : 1.17 + v.dn * 0.011);
       const kp = 1.25, demiP = p && lp ? 0.1 * kp * ((p.entraxe || 220) / 200 + 1.25) : 0.1;
-      const ecart = demi + 0.05, moteur = v ? 0.34 * k : 0.12;
+      const ecart = r.direct ? 0.34 : demi + 0.05, moteur = v ? 0.34 * k : 0.12;
       const xx = x + (sens > 0 ? moteur : ecart), xr = xx + sens * ecart;
       const yv = D[1] + sens * (demi + 0.08), fait = (y: number): number => y + sens * demi, yp = fait(yv) + sens * (demiP + 0.04);
-      x += ecart + moteur + 0.16;
+      x += Math.max(ecart + moteur + 0.16, 0.55);
       finReseaux = Math.max(xx, xr);
-      fond.push(['tuyau', [[xx, D[1], z], [xx, yv - sens * demi * (lv ? 0.97 : 0), z]], rv, 'rouge'], ['tuyau', [[xx, lv ? fait(yv) : yv, z], [xx, yp - sens * demiP * (lp ? 0.97 : 0), z]], rv, 'orange'], ['tuyau', [[xx, yp + sens * demiP * (lp ? 0.97 : 0), z], [xx, bout, z]], rv, 'orange'],
-        ['tuyau', [[xr, R[1], R[2]], [xr, bout, R[2]]], rv, 'bleu'], ['tuyau', [[xx + sens * (lv ? demi * 0.97 : 0), yv, z], [xr, yv, R[2]]], rv, 'bleu']);
+      fond.push(['tuyau', [[xx, D[1], z], [xx, yv - sens * demi * (lv ? 0.97 : 0), z]], rv, 'rouge'], ['tuyau', [[xx, lv || r.direct ? fait(yv) : yv, z], [xx, yp - sens * demiP * (lp ? 0.97 : 0), z]], rv, 'orange'], ['tuyau', [[xx, yp + sens * demiP * (lp ? 0.97 : 0), z], [xx, bout, z]], rv, 'orange'],
+        ['tuyau', [[xr, R[1], R[2]], [xr, bout, R[2]]], rv, 'bleu']);
+      if (!r.direct) fond.push(['tuyau', [[xx + sens * (lv ? demi * 0.97 : 0), yv, z], [xr, yv, R[2]]], rv, 'bleu']);
       if (lv && v) poser(lv, i, [xx, yv, z], () => { const at = construireVanne(v, SERVO_PAR_ID.get(r.servo)); at.ouvrir?.(0.6); return monter(at, sens, k); }, `${v.id}|${r.servo}|${sens}`);
+      else if (r.direct) fond.push(['tuyau', [[xx, yv, z], [xx, fait(yv), z]], rv, 'rouge']);
       else fond.push(['vanne', [xx, yv, z], [xr, yv, R[2]]]);
       if (lp && p) poser(lp, i, [xx, yp, z], () => monter(construirePompe(p), surTuyauVertical(p) ? 0 : sens, kp), `${p.id}|${sens}`);
       else fond.push(['vanne', [xx, yp, z], [xx, yp, z]]);
-      textes.push({ t: lv ? r.nom : `${r.nom}, vanne à prévoir`, p: [(xx + xr) / 2, sens > 0 ? bout + 0.08 : 0.2, z + 0.2], ligne: lv?.key });
+      textes.push({ t: lv || r.direct ? r.nom : `${r.nom}, vanne à prévoir`, p: [r.direct ? xx + 0.16 : (xx + xr) / 2, sens > 0 ? bout + 0.08 : 0.2, z + 0.2], ligne: (lv ?? lp)?.key });
     });
     x = Math.max(x, finReseaux + 0.1);
   }

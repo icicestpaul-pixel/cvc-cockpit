@@ -12,12 +12,12 @@ export default function Chaufferie({ analyse, onAction, compact = false, vide }:
     <section className={`chf ${compact ? 'chf-compact' : ''}`} aria-label="Contrôle de la chaufferie">
       <div className="chf-tete">
         <h3>Ma chaufferie</h3>
-        {points.length > 0 && <span className={n ? 'chf-compte' : 'chf-compte chf-bon'}>{n ? `${n} point${n > 1 ? 's' : ''} à compléter` : 'Tout est relié'}</span>}
+        {points.length > 0 && <span className={n || !reseaux.length ? 'chf-compte' : 'chf-compte chf-bon'}>{n ? `${n} point${n > 1 ? 's' : ''} à compléter` : reseaux.length ? 'Tout est relié' : 'À compléter'}</span>}
       </div>
       {!compact && reseaux.length > 0 && (
         <ul className="chf-reseaux">
           {reseaux.map((r, i) => (
-            <li key={`${r.nom}-${i}`}><b>{r.nom}</b><span className={r.choix ? 'oui' : ''}>Vanne 3 voies</span><span className={r.choix?.servo ? 'oui' : ''}>Servomoteur</span><span className={r.pompe ? 'oui' : ''}>Circulateur</span></li>
+            <li key={`${r.nom}-${i}`}><b>{r.nom}</b>{r.direct ? <span className="oui">Direct, sans vanne</span> : <><span className={r.choix ? 'oui' : ''}>Vanne 3 voies</span><span className={r.choix?.servo ? 'oui' : ''}>Servomoteur</span></>}<span className={r.pompe ? 'oui' : ''}>Circulateur</span></li>
           ))}
         </ul>
       )}

@@ -54,6 +54,8 @@ export type ChoixRegul = {
   usage: Usage; besoin: Besoin; avecKit: boolean; bride: BrideType; matiere: 'laiton' | 'fonte';
   /** Réseau de la chaufferie servi par ce choix. */
   reseau: boolean;
+  /** Réseau de chauffage décrit dans la production de chaleur. */
+  reseauId?: string;
 };
 
 export const BESOIN_DEFAUT: Record<Usage, Besoin> = {

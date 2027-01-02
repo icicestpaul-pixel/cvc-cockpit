@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { BRIDES_LABELS, type BrideType } from '../vannes-equipements/vannesEquipementsData';
 import { POMPES, type Marque, type Pompe } from './donnees';
 import { debitMax, hauteur, hauteurMax, pointReel, pointReference } from './courbes';
+import Nombre from './Nombre';
 import CourbePompe, { COULEUR_MARQUE } from './CourbePompe';
 import PompeVue3D, { VignettePompe } from './PompeVue3D';
 import {
@@ -30,30 +31,6 @@ const VERDICTS: Record<Equivalence['verdict'], [string, string]> = {
   insuffisant: ['Hauteur insuffisante', 'alerte'],
   consultation: ['Sur consultation', 'attention'],
 };
-
-/** Champ numérique qui accepte la virgule et la saisie en cours. */
-function Nombre({ label, unite, valeur, min = 0, onChange }: { label: string; unite: string; valeur: number; min?: number; onChange: (n: number) => void }): JSX.Element {
-  const [texte, setTexte] = useState<string | null>(null);
-  return (
-    <label className="pmp-champ">
-      <span>{label}</span>
-      <div className="pmp-saisie">
-        <input
-          inputMode="decimal"
-          value={texte ?? fr(valeur, 2)}
-          onFocus={(e) => e.target.select()}
-          onChange={(e) => {
-            setTexte(e.target.value);
-            const n = Number(e.target.value.replace(/\s/g, '').replace(',', '.'));
-            if (e.target.value.trim() && Number.isFinite(n) && n >= min && n < 10000) onChange(n);
-          }}
-          onBlur={() => setTexte(null)}
-        />
-        <em>{unite}</em>
-      </div>
-    </label>
-  );
-}
 
 function CodePompe({ p }: { p: Pompe }): JSX.Element {
   return p.code ? <span className="pmp-code">{p.code}</span> : <span className="pmp-code pmp-code-vide">{p.consult ? 'Sur consultation' : 'Code à compléter'}</span>;
