@@ -1663,6 +1663,49 @@ input {
   color: var(--navy-2);
 }
 
+/* Logo de marque sur les produits (accueil et listing) */
+.marque-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 18px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+}
+
+.marque-logo img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 76px;
+  object-fit: contain;
+}
+
+.bom-marque {
+  height: 17px;
+  padding: 2px 4px;
+}
+
+.hub-marques {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.hub-marques .marque-logo {
+  height: 24px;
+  padding: 4px 7px;
+  border-radius: 7px;
+}
+
+.hub-marques .marque-logo img {
+  max-width: 92px;
+}
+
 .marque-chip {
   display: inline-block;
   font-size: 0.66rem;
@@ -2422,7 +2465,16 @@ button.hub-emerald:hover { border-color: #059669; }
   white-space: nowrap;
 }
 .hub-family-grid .choice-meta { display: none; }
-.hub-family-grid .marque-chip { display: none; }
+.hub-family-grid .marque-chip:not(.marque-logo-repli) { display: none; }
+
+.hub-family-grid .choix-marque {
+  height: 16px;
+  padding: 1px 4px;
+}
+
+.hub-family-grid .choix-marque img {
+  max-width: 56px;
+}
 
 .hub-family-grid .pack-tag {
   padding: 2px 8px;

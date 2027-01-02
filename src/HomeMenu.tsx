@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { CatalogFamily } from './modules/chaudieres-atlantic/catalogDb';
+import { MarqueLogo } from './MarqueLogo';
 
 export type IconeCategorie = 'chaudiere' | 'radiateur' | 'ecs' | 'vanne';
 
@@ -107,10 +108,6 @@ export function CategorieIcon({ type, size = 46 }: { type: IconeCategorie; size?
       <path d="M38 12c1.3 1.6 1.9 2.7 1.9 3.7a1.9 1.9 0 0 1-3.8 0c0-1 .6-2.1 1.9-3.7Z" fill="#ff9f0a" />
     </svg>
   );
-}
-
-export function MarqueChip({ marque }: { marque: string }) {
-  return <span className="marque-chip">{marque}</span>;
 }
 
 function familleDe(f: CatalogFamily): 'chaudiere' | 'ecs' | null {
@@ -236,6 +233,9 @@ export default function HomeMenu({
                 cascade, fumisterie et régulations Navistem. <b>Rubis Evo</b> : producteur d’eau
                 chaude sanitaire à échangeur à plaques.
               </p>
+              <div className="hub-marques">
+                <MarqueLogo marque="Atlantic" />
+              </div>
             </div>
             {cartesFamilles.length > 0 ? (
               <div className="hub-family-grid">{cartesFamilles.map(renderCard)}</div>
@@ -277,6 +277,11 @@ export default function HomeMenu({
                 Robinetterie industrielle avec codes COSMAC, calcul automatique des contre-brides,
                 tirants, écrous et kits de raccordement.
               </p>
+              <div className="hub-marques">
+                <MarqueLogo marque="Tecofi" />
+                <MarqueLogo marque="Sferaco" />
+                <MarqueLogo marque="Codital" />
+              </div>
             </div>
             <div className="hub-card-foot">
               <span>Ouvrir le configurateur{nbVannes > 0 ? ` (${nbVannes})` : ''}</span>
@@ -297,6 +302,10 @@ export default function HomeMenu({
                 Stratos, Yonos, MAGNA, TP, Rexa, Unilift : équivalence Wilo et Grundfos au point de
                 fonctionnement, courbe de la pompe, 3D animée et kit de raccordement.
               </p>
+              <div className="hub-marques">
+                <MarqueLogo marque="Wilo" />
+                <MarqueLogo marque="Grundfos" />
+              </div>
             </div>
             <div className="hub-card-foot">
               <span>Choisir une pompe{nbPompes > 0 ? ` (${nbPompes})` : ''}</span>
@@ -317,6 +326,13 @@ export default function HomeMenu({
                 <b>Reggane 3010 Compact</b> &amp; <b>Lamella</b> : proposition selon la puissance, le
                 régime d’eau et la place, fixations et robinetterie comprises.
               </p>
+              <div className="hub-marques">
+                <MarqueLogo marque="Finimetal" />
+                <MarqueLogo marque="Giacomini" />
+                <MarqueLogo marque="Danfoss" />
+                <MarqueLogo marque="Oventrop" />
+                <MarqueLogo marque="Comap" />
+              </div>
             </div>
             <div className="hub-card-foot">
               <span>Trouver un radiateur{nbRadiateurs > 0 ? ` (${nbRadiateurs})` : ''}</span>

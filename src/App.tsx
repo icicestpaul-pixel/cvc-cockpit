@@ -37,7 +37,8 @@ import {
 } from './modules/vannes-equipements/regles';
 import { alertesPompes, configLabelPompes, genererPompes, lirePompes, produitPompe, type ChoixPompe } from './modules/pompes/regles';
 import Welcome from './Welcome';
-import HomeMenu, { CategorieIcon, MarqueChip } from './HomeMenu';
+import HomeMenu, { CategorieIcon } from './HomeMenu';
+import { MarqueLogo } from './MarqueLogo';
 import DemandePrixModal from './modules/radiateurs/DemandePrixModal';
 import { DEMANDE_VIDE, type DemandePrix } from './modules/radiateurs/demandePrix';
 import {
@@ -725,7 +726,7 @@ export default function App() {
         <span className="menu-logo categorie-icone-sm">
           <CategorieIcon type={isRubis ? 'ecs' : 'chaudiere'} size={34} />
         </span>
-        <MarqueChip marque="Atlantic" />
+        <MarqueLogo marque="Atlantic" className="choix-marque" />
         {badge && <span className="choice-badge">{badge}</span>}
         <strong>{f.name}</strong>
         {sub && <span className="choice-sub">{sub}</span>}
@@ -1395,7 +1396,7 @@ function BomRow({
   onToggle: () => void;
   onDelete: () => void;
 }) {
-  const details = [line.characteristics, line.manufacturer, line.note]
+  const details = [line.characteristics, line.manual ? line.manufacturer : null, line.note]
     .filter((v): v is string => Boolean(v && v.trim()))
     .join(' • ');
 
@@ -1403,6 +1404,7 @@ function BomRow({
     <li className={`bom-row listing-cols ${line.removed ? 'bom-removed' : ''}`}>
       <div className="bom-main">
         <div className="bom-title">
+          {!line.manual && <MarqueLogo marque={line.manufacturer} className="bom-marque" />}
           <strong>{line.designation}</strong>
           {line.status === 'to_confirm' && (
             <span className="badge badge-warn" title={line.source?.note}>
