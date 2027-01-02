@@ -40,6 +40,8 @@ import { alertesChaufferie, analyser, reseauxScene, type ActionChaufferie, type 
 import { lireReseaux, type ReseauChauffage } from './modules/regulation/reseaux';
 import Chaufferie from './modules/regulation/ControleChaufferie';
 import { saisieInitiale, type Saisie } from './modules/dimensionnement/calcul';
+import { relevageInitial, type SaisieRelevage } from './modules/dimensionnement/calculRelevage';
+import type { Calcul } from './modules/dimensionnement/Dimensionnement';
 import type { DepartPompe } from './modules/pompes/PompesConfigurator';
 import { alertesPompes, configLabelPompes, genererPompes, lirePompes, produitPompe, type ChoixPompe } from './modules/pompes/regles';
 import Welcome from './Welcome';
@@ -88,7 +90,7 @@ const POMPES_MODULE_ID = 'pompes';
 const REGULATION_MODULE_ID = 'regulation';
 const Reseaux = lazy(() => import('./modules/regulation/EcranReseaux'));
 const RegulationConfigurator = lazy(() => import('./modules/regulation/RegulationConfigurator'));
-const DimensionnementCirculateur = lazy(() => import('./modules/dimensionnement/DimensionnementCirculateur'));
+const Dimensionnement = lazy(() => import('./modules/dimensionnement/Dimensionnement'));
 const PompesConfigurator = lazy(() => import('./modules/pompes/PompesConfigurator'));
 
 /** Radiateurs et robinetterie : lus dans Supabase seulement quand on en a besoin. */
@@ -267,6 +269,8 @@ export default function App() {
   const [view, setView] = useState<View>('home');
   /** Dimensionnement en cours, et circulateur qu'il vient d'ouvrir. */
   const [dimension, setDimension] = useState<Saisie>(saisieInitiale);
+  const [relevage, setRelevage] = useState<SaisieRelevage>(relevageInitial);
+  const [calcul, setCalcul] = useState<Calcul>('circulateur');
   const [departPompe, setDepartPompe] = useState<DepartPompe>();
   const [etapeChaudiere, setEtapeChaudiere] = useState(0);
   const [intro, setIntro] = useState<'closed' | 'unfolding' | 'open'>('closed');
@@ -690,6 +694,12 @@ export default function App() {
   }
 
   /** Réseaux de chauffage : dernière étape de la chaudière, ou page seule sans chaudière. */
+  function openCalcul(c: Calcul): void {
+    setCalcul(c);
+    setView('dimensionnement');
+    window.scrollTo(0, 0);
+  }
+
   function openReseaux(): void {
     if (answers.chaudiere) setEtapeChaudiere(ETAPE_RESEAUX);
     setView(answers.chaudiere ? 'boiler' : 'reseaux');
@@ -1274,9 +1284,13 @@ export default function App() {
             )
           ) : view === 'dimensionnement' ? (
             <Suspense fallback={<p className="empty">Chargement du calcul…</p>}>
-              <DimensionnementCirculateur
-                saisie={dimension}
-                onSaisie={setDimension}
+              <Dimensionnement
+                calcul={calcul}
+                onCalcul={setCalcul}
+                circulateur={dimension}
+                onCirculateur={setDimension}
+                relevage={relevage}
+                onRelevage={setRelevage}
                 puissanceProjet={etatChaufferie.chaudiere ? etatChaufferie.chaudiere.kW * etatChaufferie.chaudiere.qty : 0}
                 onOuvrir={(d) => {
                   setDepartPompe(d);
@@ -1291,7 +1305,7 @@ export default function App() {
               <PompesConfigurator
                 key={departPompe ? `${departPompe.pompeId}-${departPompe.q}-${departPompe.h}` : 'libre'}
                 depart={departPompe}
-                onDimensionner={() => setView('dimensionnement')}
+                onDimensionner={openCalcul}
                 liste={answers.pompes}
                 onChange={(pompes) => setAnswers((prev) => ({ ...prev, pompes }))}
                 onHome={() => setView('home')}
@@ -1494,7 +1508,7 @@ export default function App() {
                 setDepartPompe(undefined);
                 setView('pompes');
               }}
-              onDimensionner={() => setView('dimensionnement')}
+              onDimensionner={openCalcul}
               nbPompes={answers.pompes.length}
               onRegulation={() => setView('regulation')}
               nbRegulation={answers.regulation.length}

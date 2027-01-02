@@ -47,3 +47,17 @@
   .dim-resultat dd small { display: block; margin: 0; }
 }
 @media (max-width: 560px) { .dim-pompes { grid-template-columns: minmax(0, 1fr); } }
+.dim-calculs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dim-appareils { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.dim-appareils .pmp-saisie input { padding-right: 12px; }
+.dim-info { font-size: 13.5px; line-height: 1.45; color: #e6effa; }
+.dim-poste { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 12px; border-top: 1px solid #eef2f6; }
+.dim-poste .pmp-note { flex: 1 1 200px; }
+@media (max-width: 720px) { .dim-calculs { display: grid; overflow: visible; margin: 0; padding: 0; } }
+/* Liste seule dans une carte : pas de hauteur de base réservée. */
+.dim .pmp-carte > .pmp-champ { flex: none; }
+.dim .pmp-champ select { font-size: 15px; }
+@media (max-width: 720px) {
+  .dim-types button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .dim .pmp-champ select { font-size: 16px; }
+}

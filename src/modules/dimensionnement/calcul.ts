@@ -75,7 +75,7 @@ function fluide(t: number, glycol: boolean): { rho: number; nu: number } {
 }
 
 /** Perte de charge linéaire en Pa/m : Darcy-Weisbach, coefficient de Colebrook. */
-export function perteLineaire(q: number, dn: number, t: number, glycol: boolean): number {
+export function perteLineaire(q: number, dn: number, t: number, glycol: boolean, rugosite = RUGOSITE): number {
   const d = INTERIEUR[dn] / 1000;
   const v = vitesseTube(q, dn);
   const { rho, nu } = fluide(t, glycol);
@@ -84,7 +84,7 @@ export function perteLineaire(q: number, dn: number, t: number, glycol: boolean)
   let f = 64 / re;
   if (re > 2300) {
     f = 0.03;
-    for (let i = 0; i < 12; i += 1) f = (-2 * Math.log10(RUGOSITE / INTERIEUR[dn] / 3.7 + 2.51 / (re * Math.sqrt(f)))) ** -2;
+    for (let i = 0; i < 12; i += 1) f = (-2 * Math.log10(rugosite / INTERIEUR[dn] / 3.7 + 2.51 / (re * Math.sqrt(f)))) ** -2;
   }
   return (f / d) * ((rho * v * v) / 2);
 }

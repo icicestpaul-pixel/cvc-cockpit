@@ -154,7 +154,7 @@ type Props = {
   nbVannes: number;
   onPompes: () => void;
   nbPompes: number;
-  onDimensionner: () => void;
+  onDimensionner: (calcul: 'circulateur' | 'relevage') => void;
   onRegulation: () => void;
   nbRegulation: number;
   onListing: () => void;
@@ -297,25 +297,29 @@ export default function HomeMenu({
               <div className="hub-tool-body">
                 <div className="hub-tool-title">
                   <h3>Outils de Calcul &amp; Dimensionnement</h3>
-                  <span className="hub-badge hub-badge-indigo">1 sur 3 disponible</span>
+                  <span className="hub-badge hub-badge-indigo">2 sur 4 disponibles</span>
                 </div>
                 <p>
-                  Espace dédié aux calculs hydrauliques : débit &amp; DN de tuyauterie (&lt; 1,2 m/s),
+                  Espace dédié aux calculs hydrauliques : débit &amp; DN de tuyauterie (&lt; 1,2 m/s), relevage des eaux,
                   vase d’expansion &amp; soupape EN 12828, et contenance en eau des tubes acier.
                 </p>
               </div>
             </div>
-            <div className="hub-tool-actions">
-              <button type="button" className="hub-tool-btn hub-tool-ouvrir" onClick={onDimensionner}>
+            <div className="hub-tool-actions hub-tool-quatre">
+              <button type="button" className="hub-tool-btn hub-tool-ouvrir" onClick={() => onDimensionner('circulateur')}>
                 <b>1. Débit Q &amp; Circulateur</b>
                 <small>Puissance → débit, HMT, modèle</small>
               </button>
+              <button type="button" className="hub-tool-btn hub-tool-ouvrir" onClick={() => onDimensionner('relevage')}>
+                <b>2. Pompe de relevage</b>
+                <small>Appareils → débit, HMT, modèle</small>
+              </button>
               <div className="hub-tool-btn hub-disabled" aria-disabled="true">
-                <b>2. Vase &amp; Soupape</b>
+                <b>3. Vase &amp; Soupape</b>
                 <small>Calcul EN 12828</small>
               </div>
               <div className="hub-tool-btn hub-disabled" aria-disabled="true">
-                <b>3. Abaques Tubes Acier</b>
+                <b>4. Abaques Tubes Acier</b>
                 <small>Pouces ↔ DN ↔ Litres/m</small>
               </div>
             </div>

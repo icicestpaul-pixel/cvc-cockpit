@@ -2531,6 +2531,7 @@ button.hub-tool { cursor: pointer; }
   border: 1px dashed #cbd5e1;
 }
 
+.hub-tool-actions.hub-tool-quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hub-tool-ouvrir { border: 1.5px solid #4f46e5; }
 .hub-tool-ouvrir:hover { background: #e0e7ff; }
 .hub-tool.hub-empty { background: #fbfcfd; border-style: dashed; border-color: #cbd5e1; box-shadow: none; }
