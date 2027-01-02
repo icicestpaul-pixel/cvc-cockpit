@@ -248,23 +248,10 @@ export default function HomeMenu({
           </button>
 
           <button type="button" className="hub-card hub-blue" onClick={onRegulation}>
-            <div className="hub-card-top">
-              <span className="hub-thumb">
-                <IconeOutil type="regulation" />
-              </span>
-              <span className="hub-badge hub-badge-blue">Siemens • Belimo</span>
-            </div>
-            <div>
-              <h3>Régulation</h3>
-              <p>
-                Vannes 2 et 3 voies, servomoteurs, régulateurs et sondes : la bonne vanne et son
-                moteur selon le débit, en 3D animée, reliés aux réseaux de votre chaufferie.
-              </p>
-              <div className="hub-marques">
-                <MarqueLogo marque="Siemens" />
-                <MarqueLogo marque="Belimo" />
-              </div>
-            </div>
+            <span className="hub-thumb">
+              <IconeOutil type="regulation" />
+            </span>
+            <h3>Régulation</h3>
             <div className="hub-card-foot">
               <span>Choisir une vanne motorisée{nbRegulation > 0 ? ` (${nbRegulation})` : ''}</span>
               <span>→</span>
