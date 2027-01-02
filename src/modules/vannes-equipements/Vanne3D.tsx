@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { construireVanne3D, type Ancre, type Montage3D, type Params3D } from './vanne3d';
+import { construireVanne3D, type Ancre, type Montage3D, type Params3D } from './vanne3dModel';
 import './vannes3d.css';
 
 export type Etiquette3D = { ancre: Ancre; code: string; texte: string };

@@ -1,6 +1,6 @@
 import type { GeneratedLine, Product } from '../../core/types';
 import type { Etiquette3D } from './Vanne3D';
-import type { Params3D } from './vanne3d';
+import type { Params3D } from './vanne3dModel';
 import {
   BRIDES_LABELS,
   EQUIPEMENTS,
