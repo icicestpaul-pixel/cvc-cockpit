@@ -191,11 +191,6 @@ export default function HomeMenu({
             Choisissez un module ci-dessous : chaque espace est dédié à une famille métier avec calcul
             automatique des accessoires, aperçu 3D et cumul direct vers votre devis.
           </p>
-          <div className="hub-search" aria-hidden="true">
-            <span className="hub-search-ic">⌕</span>
-            <span>Recherche rapide : code COSMAC, Varmax, vanne DN80, radiateur, raccord...</span>
-            <kbd>Ctrl+K</kbd>
-          </div>
         </div>
         <div className="hub-quote">
           <div className="hub-quote-head">

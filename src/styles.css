@@ -2090,37 +2090,6 @@ input, select, textarea {
   line-height: 1.55;
 }
 
-.hub-search {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  max-width: 560px;
-  margin-top: 4px;
-  padding: 12px 16px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.95);
-  color: #64748b;
-  font-size: 0.84rem;
-  font-weight: 600;
-  box-shadow: 0 8px 18px rgba(2, 6, 23, 0.25);
-  cursor: default;
-}
-
-.hub-search-ic { color: #0b2d5c; font-size: 1.15rem; line-height: 1; }
-.hub-search span:nth-child(2) { flex: 1; }
-
-.hub-search kbd {
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  color: #334155;
-  font-size: 0.68rem;
-  font-weight: 900;
-  font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
-}
-
 .hub-quote {
   display: flex;
   flex-direction: column;
