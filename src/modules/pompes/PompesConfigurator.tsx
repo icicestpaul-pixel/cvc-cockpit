@@ -12,11 +12,11 @@ import {
 import './pompes.css';
 
 /** Circulateur retenu au dimensionnement : modèle, point calculé et repère. */
-export type DepartPompe = { pompeId: string; q: number; h: number; repere: string };
+export type DepartPompe = { pompeId: string; q: number; h: number; repere: string; hgeo?: number; duo?: boolean };
 
 type Props = {
   depart?: DepartPompe;
-  onDimensionner: () => void;
+  onDimensionner: (calcul: 'circulateur' | 'relevage') => void;
   liste: ChoixPompe[];
   onChange: (liste: ChoixPompe[]) => void;
   onHome: () => void;
@@ -46,7 +46,7 @@ export default function PompesConfigurator({ depart, onDimensionner, liste, onCh
   const [cat, setCat] = useState<CategorieId>(() => categorieDe(debut));
   const [marque, setMarque] = useState<Marque>(debut.marque);
   const [gamme, setGamme] = useState(debut.gamme);
-  const [choix, setChoix] = useState<ChoixPompe>(() => ({ ...choixPour(debut), ...(depart && { q: depart.q, h: depart.h, repere: depart.repere }) }));
+  const [choix, setChoix] = useState<ChoixPompe>(() => ({ ...choixPour(debut, { duo: depart?.duo ?? false }), ...(depart && { q: depart.q, h: depart.h, hgeo: depart.hgeo ?? 0, repere: depart.repere }) }));
   /** Point saisi par l'utilisateur : conservé quand on change de modèle. */
   const [fixe, setFixe] = useState(Boolean(depart));
   const [seuls, setSeuls] = useState(false);
@@ -152,13 +152,13 @@ export default function PompesConfigurator({ depart, onDimensionner, liste, onCh
   return (
     <div className="config pmp">
       <div className="pmp-tete">
-        <button type="button" className="btn btn-sm" onClick={depart ? onDimensionner : onHome}>{depart ? '← Dimensionnement' : '← Accueil'}</button>
+        <button type="button" className="btn btn-sm" onClick={() => (depart ? onDimensionner(debut.usage === 'relevage' ? 'relevage' : 'circulateur') : onHome())}>{depart ? '← Dimensionnement' : '← Accueil'}</button>
         <h2>Circulateurs / Relevage / Surpression</h2>
         <input className="pmp-recherche" type="search" placeholder="Code Cosmac, référence ou modèle" aria-label="Rechercher une pompe" value={cherche} onChange={(e) => setCherche(e.target.value)} />
       </div>
 
-      {!depart && (cat === 'collectif' || cat === 'domestique' || cat === 'ecs') && (
-        <button type="button" className="pmp-dim" onClick={onDimensionner}><b>Calculer le débit et la HMT</b><span>Le circulateur adapté est proposé d’après la puissance et la longueur du circuit</span></button>
+      {!depart && cat !== 'surpression' && (
+        <button type="button" className="pmp-dim" onClick={() => onDimensionner(cat === 'relevage' ? 'relevage' : 'circulateur')}><b>Calculer le débit et la HMT</b><span>{cat === 'relevage' ? 'La pompe adaptée est proposée d’après les appareils raccordés et la hauteur à franchir' : 'Le circulateur adapté est proposé d’après la puissance et la longueur du circuit'}</span></button>
       )}
 
       <div className="pmp-categories" role="group" aria-label="Catégorie">
