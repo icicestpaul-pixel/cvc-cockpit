@@ -134,6 +134,38 @@ input {
   margin: 0 0 2px;
 }
 
+.listing-projet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.listing-projet label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.listing-projet input {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 7px 10px;
+  min-width: 170px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: #0f172a;
+  background: #fff;
+}
+
+@media (max-width: 620px) {
+  .listing-projet label { flex: 1 1 100%; }
+  .listing-projet input { min-width: 0; width: 100%; }
+}
+
 /* Listing final : liste unifiée et lisible */
 .listing-grid {
   display: grid;
@@ -1651,24 +1683,6 @@ input {
   padding: 2px 4px;
 }
 
-.hub-marques {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 9px;
-}
-
-.hub-marques .marque-logo {
-  height: 24px;
-  padding: 4px 7px;
-  border-radius: 7px;
-}
-
-.hub-marques .marque-logo img {
-  max-width: 92px;
-}
-
 .marque-chip {
   display: inline-block;
   font-size: 0.66rem;
@@ -2245,9 +2259,10 @@ input, select, textarea {
 
 .hub-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .hub-card {
@@ -2267,8 +2282,6 @@ input, select, textarea {
 
 button.hub-card { cursor: pointer; }
 button.hub-card:hover { box-shadow: 0 18px 34px -12px rgba(15, 23, 42, 0.28); transform: translateY(-1px); }
-
-.hub-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 .hub-thumb {
   flex: none;
@@ -2294,16 +2307,10 @@ button.hub-card:hover { box-shadow: 0 18px 34px -12px rgba(15, 23, 42, 0.28); tr
   white-space: nowrap;
 }
 
-.hub-badge-rose { background: #ffe4e6; color: #9f1239; }
-.hub-badge-blue { background: #dbeafe; color: #0b2d5c; }
 .hub-badge-emerald { background: #d1fae5; color: #065f46; }
-.hub-badge-orange { background: #ffedd5; color: #9a3412; }
-.hub-badge-amber { background: #fef3c7; color: #78350f; }
 .hub-badge-indigo { background: #e0e7ff; color: #3730a3; }
 
-.hub-card h3 { margin: 0 0 4px; font-size: 0.98rem; font-weight: 900; letter-spacing: -0.01em; color: #0f172a; }
-.hub-card p { margin: 0; font-size: 0.79rem; line-height: 1.55; color: #64748b; }
-.hub-card p b { color: #334155; font-weight: 800; }
+.hub-card h3 { margin: 0; font-size: 0.98rem; font-weight: 900; letter-spacing: -0.01em; color: #0f172a; }
 
 .hub-card-foot {
   display: flex;
@@ -2528,7 +2535,6 @@ button.hub-tool { cursor: pointer; }
 
 @media (max-width: 1280px) {
   .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hub-card-wide { grid-column: 1 / -1; }
 }
 
 @media (max-width: 900px) {

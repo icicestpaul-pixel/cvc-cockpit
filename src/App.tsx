@@ -764,16 +764,6 @@ export default function App() {
           </span>
         </div>
         <div className="project-fields">
-          <input
-            placeholder="Nom du projet"
-            value={project.name}
-            onChange={(e) => setProject((p) => ({ ...p, name: e.target.value }))}
-          />
-          <input
-            placeholder="Client"
-            value={project.client}
-            onChange={(e) => setProject((p) => ({ ...p, client: e.target.value }))}
-          />
           <select
             aria-label="Statut du projet"
             title="Statut du projet"
@@ -1309,8 +1299,23 @@ export default function App() {
                   <h2>Listing final de prix</h2>
                   <span className="bom-count">
                     {activeCount} ligne(s) • {totalUnits} unité(s)
-                    {project.name.trim() ? ` • ${project.name}` : ''}
                   </span>
+                  <div className="listing-projet">
+                    <label>
+                      <span>Nom du projet</span>
+                      <input
+                        value={project.name}
+                        onChange={(e) => setProject((p) => ({ ...p, name: e.target.value }))}
+                      />
+                    </label>
+                    <label>
+                      <span>Client</span>
+                      <input
+                        value={project.client}
+                        onChange={(e) => setProject((p) => ({ ...p, client: e.target.value }))}
+                      />
+                    </label>
+                  </div>
                 </div>
                 <div className="bom-head-actions">
                   <button type="button" className="btn btn-ghost btn-sm" onClick={copyPack}>

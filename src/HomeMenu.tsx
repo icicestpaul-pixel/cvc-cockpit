@@ -1,5 +1,3 @@
-import { MarqueLogo } from './MarqueLogo';
-
 export type IconeCategorie = 'chaudiere' | 'radiateur' | 'ecs' | 'vanne';
 
 /** Logos génériques (pictogrammes) pour représenter chaque catégorie de produit. */
@@ -216,23 +214,11 @@ export default function HomeMenu({
           <span>Sélectionnez une famille pour ouvrir son atelier</span>
         </div>
         <div className="hub-grid">
-          <button type="button" className="hub-card hub-card-wide hub-rose" onClick={onChaleur}>
-            <div className="hub-card-top">
-              <span className="hub-thumb">
-                <CategorieIcon type="chaudiere" size={40} />
-              </span>
-              <span className="hub-badge hub-badge-rose">Atlantic 3D</span>
-            </div>
-            <div>
-              <h3>Production de chaleur</h3>
-              <p>
-                Chaudières <b>Varmax 2</b> (sol) et <b>Varfree Evo</b> (murale), et eau chaude
-                sanitaire <b>Rubis Evo</b> : choisissez le type puis la marque Atlantic.
-              </p>
-              <div className="hub-marques">
-                <MarqueLogo marque="Atlantic" />
-              </div>
-            </div>
+          <button type="button" className="hub-card hub-rose" onClick={onChaleur}>
+            <span className="hub-thumb">
+              <CategorieIcon type="chaudiere" size={40} />
+            </span>
+            <h3>Production de chaleur</h3>
             <div className="hub-card-foot">
               <span>Ouvrir l’espace</span>
               <span>→</span>
@@ -240,24 +226,10 @@ export default function HomeMenu({
           </button>
 
           <button type="button" className="hub-card hub-blue" onClick={onVannes}>
-            <div className="hub-card-top">
-              <span className="hub-thumb">
-                <CategorieIcon type="vanne" size={40} />
-              </span>
-              <span className="hub-badge hub-badge-blue">Robinetterie 3D</span>
-            </div>
-            <div>
-              <h3>Vannes Papillon &amp; Brides</h3>
-              <p>
-                Robinetterie industrielle avec codes COSMAC, calcul automatique des contre-brides,
-                tirants, écrous et kits de raccordement.
-              </p>
-              <div className="hub-marques">
-                <MarqueLogo marque="Tecofi" />
-                <MarqueLogo marque="Sferaco" />
-                <MarqueLogo marque="Codital" />
-              </div>
-            </div>
+            <span className="hub-thumb">
+              <CategorieIcon type="vanne" size={40} />
+            </span>
+            <h3>Vannes Papillon &amp; Brides</h3>
             <div className="hub-card-foot">
               <span>Ouvrir le configurateur{nbVannes > 0 ? ` (${nbVannes})` : ''}</span>
               <span>→</span>
@@ -265,23 +237,10 @@ export default function HomeMenu({
           </button>
 
           <button type="button" className="hub-card hub-emerald" onClick={onPompes}>
-            <div className="hub-card-top">
-              <span className="hub-thumb">
-                <IconeOutil type="pompe" />
-              </span>
-              <span className="hub-badge hub-badge-emerald">Wilo • Grundfos</span>
-            </div>
-            <div>
-              <h3>Circulateurs / Relevage / Surpression</h3>
-              <p>
-                Stratos, Yonos, MAGNA, TP, Rexa, Unilift : équivalence Wilo et Grundfos au point de
-                fonctionnement, courbe de la pompe, 3D animée et kit de raccordement.
-              </p>
-              <div className="hub-marques">
-                <MarqueLogo marque="Wilo" />
-                <MarqueLogo marque="Grundfos" />
-              </div>
-            </div>
+            <span className="hub-thumb">
+              <IconeOutil type="pompe" />
+            </span>
+            <h3>Circulateurs / Relevage / Surpression</h3>
             <div className="hub-card-foot">
               <span>Choisir une pompe{nbPompes > 0 ? ` (${nbPompes})` : ''}</span>
               <span>→</span>
@@ -313,26 +272,10 @@ export default function HomeMenu({
           </button>
 
           <button type="button" className="hub-card hub-orange" onClick={onRadiateurs}>
-            <div className="hub-card-top">
-              <span className="hub-thumb">
-                <CategorieIcon type="radiateur" size={40} />
-              </span>
-              <span className="hub-badge hub-badge-orange">Finimetal 3D</span>
-            </div>
-            <div>
-              <h3>Radiateurs</h3>
-              <p>
-                <b>Reggane 3010 Compact</b> &amp; <b>Lamella</b> : proposition selon la puissance, le
-                régime d’eau et la place, fixations et robinetterie comprises.
-              </p>
-              <div className="hub-marques">
-                <MarqueLogo marque="Finimetal" />
-                <MarqueLogo marque="Giacomini" />
-                <MarqueLogo marque="Danfoss" />
-                <MarqueLogo marque="Oventrop" />
-                <MarqueLogo marque="Comap" />
-              </div>
-            </div>
+            <span className="hub-thumb">
+              <CategorieIcon type="radiateur" size={40} />
+            </span>
+            <h3>Radiateurs</h3>
             <div className="hub-card-foot">
               <span>Trouver un radiateur{nbRadiateurs > 0 ? ` (${nbRadiateurs})` : ''}</span>
               <span>→</span>
@@ -340,19 +283,10 @@ export default function HomeMenu({
           </button>
 
           <div className="hub-card hub-empty hub-amber" aria-disabled="true">
-            <div className="hub-card-top">
-              <span className="hub-thumb">
-                <IconeOutil type="tube" />
-              </span>
-              <span className="hub-badge hub-badge-amber">Codes COSMAC</span>
-            </div>
-            <div>
-              <h3>Tubes KDI &amp; Raccords</h3>
-              <p>
-                Raccords <b>noir</b>, <b>galva</b>, <b>cuivre</b> et <b>laiton</b> par matière, type et
-                diamètre, plus les tubes acier KDI.
-              </p>
-            </div>
+            <span className="hub-thumb">
+              <IconeOutil type="tube" />
+            </span>
+            <h3>Tubes KDI &amp; Raccords</h3>
             <div className="hub-card-foot">
               <span>Aucun élément disponible</span>
               <span className="hub-soon">Bientôt</span>
