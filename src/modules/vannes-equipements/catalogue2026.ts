@@ -1,11 +1,11 @@
 /**
  * Catalogue Chauffage Collectif 2026-2027 (Cosmac), pages 259 à 266.
- * Une variante = [DN, code article Cosmac, référence fournisseur]. Code vide : non imprimé dans le catalogue.
+ * Une variante = [DN, code article Cosmac, référence fournisseur, détail]. Code vide : non imprimé dans le catalogue.
  */
 import type { Equipement, VarianteEquipement } from './vannesEquipementsData';
 
-const v = (lignes: [number, string, string][]): VarianteEquipement[] =>
-  lignes.map(([dn, cosmac, ref]) => ({ dn, cosmac, ref }));
+const v = (lignes: [number, string, string, string?][]): VarianteEquipement[] =>
+  lignes.map(([dn, cosmac, ref, detail]) => ({ dn, cosmac, ref, detail }));
 
 export const EQUIPEMENTS_2026: Equipement[] = [
   // ---------- Vannes à sphère ----------
@@ -30,7 +30,7 @@ export const EQUIPEMENTS_2026: Equipement[] = [
 
   // ---------- Robinets à soupape ----------
   {
-    id: 'soupape-brides-r3240', famille: 'soupape', marque: 'Tecofi', montage: 'FLANGED_STANDARD', acs: false, page: 'p. 263',
+    id: 'soupape-brides-r3240', pnFixe: 'PN16', famille: 'soupape', marque: 'Tecofi', montage: 'FLANGED_STANDARD', acs: false, page: 'p. 263',
     nom: 'Robinet à soupape à brides fonte PN16 (R3240)',
     caracteristiques: 'Corps fonte • Clapet, tige et siège inox 304 • PN16 • +120 °C',
     variantes: v([
@@ -58,13 +58,13 @@ export const EQUIPEMENTS_2026: Equipement[] = [
     variantes: v([[15, 'P01147', '525BM-15'], [20, 'P01151', '525BM-20'], [25, 'P01152', '525BM-26'], [32, 'P01155', '525BM-33'], [40, 'P01168', '525BM-40'], [50, 'P01174', '525BM-50']]),
   },
   {
-    id: 'clapet-brides-369', famille: 'clapets', marque: 'Sferaco', montage: 'FLANGED_STANDARD', acs: false, page: 'p. 264',
+    id: 'clapet-brides-369', pnFixe: 'PN16', famille: 'clapets', marque: 'Sferaco', montage: 'FLANGED_STANDARD', acs: false, page: 'p. 264',
     nom: 'Clapet non-retour à brides fonte toutes positions PN16 (série 369)',
     caracteristiques: 'Corps fonte • Obturateur inox • PN16 • +100 °C',
     variantes: v([[50, 'P62915', '369050'], [65, 'P18828', '369065'], [80, 'P18829', '369080'], [100, 'P18830', '369100'], [125, 'P18831', '369125'], [150, 'P18832', '369150'], [200, 'P62916', '369200'], [250, 'P62917', '369250']]),
   },
   {
-    id: 'clapet-brides-ca3242', famille: 'clapets', marque: 'Tecofi', montage: 'FLANGED_STANDARD', acs: true, page: 'p. 264', codesACompleter: true,
+    id: 'clapet-brides-ca3242', pnFixe: 'PN16', famille: 'clapets', marque: 'Tecofi', montage: 'FLANGED_STANDARD', acs: true, page: 'p. 264', codesACompleter: true,
     nom: 'Clapet toutes positions à brides fonte PN16 ACS (CA4248B-EA)',
     caracteristiques: 'Corps fonte GG25 époxy • Disque fonte ductile • Ressort inox 302 • EPDM ACS • -10 à +120 °C',
     variantes: v([[50, '', 'CA3242-0050'], [65, '', 'CA3242-0065'], [80, '', 'CA3242-0080'], [100, '', 'CA3242-0100'], [125, '', 'CA3242-0125'], [150, '', 'CA3242-0150'], [200, '', 'CA3242-0200'], [250, '', 'CA3242-0250'], [300, '', 'CA3242-0300']]),
@@ -108,7 +108,7 @@ export const EQUIPEMENTS_2026: Equipement[] = [
     variantes: v([[15, 'P26375', '2024160001500'], [20, 'P25270', '2024160002000'], [25, 'P000LQ', '2024160002600'], [32, 'P000LR', '2024160003300'], [40, 'P000LS', '2024160004000'], [50, 'P000LT', '2024160005000']]),
   },
   {
-    id: 'filtre-brides-f4240c', famille: 'filtres', marque: 'Tecofi', montage: 'FLANGED_STANDARD', acs: false, page: 'p. 266', optionRincage: true,
+    id: 'filtre-brides-f4240c', pnFixe: 'PN16', famille: 'filtres', marque: 'Tecofi', montage: 'FLANGED_STANDARD', acs: false, page: 'p. 266', optionRincage: true,
     nom: 'Filtre à tamis fonte à brides PN16 haute température (F4240C)',
     caracteristiques: 'Corps fonte GJL • Tamis inox 304 • PN16 • +200 °C',
     variantes: v([[15, 'F007UD', 'F4240C-0015'], [20, 'F007U8', 'F4240C-0020'], [25, 'F007U7', 'F4240C-0025'], [32, 'F007U6', 'F4240C-0032'], [40, 'F007TY', 'F4240C-0040'], [50, 'F007TX', 'F4240C-0050'], [65, 'F007TW', 'F4240C-0065'], [80, 'F007TV', 'F4240C-0080'], [100, 'F007TU', 'F4240C-0100'], [125, 'F007H4', 'F4240A-0125'], [150, 'F007TR', 'F4240C-0150'], [200, 'F007TT', 'F4240C-0200'], [250, 'F007TS', 'F4240C-0250']]),
@@ -118,5 +118,27 @@ export const EQUIPEMENTS_2026: Equipement[] = [
     nom: 'Filtre à tamis Y fonte ductile à brides PN16 ACS (F4240C-EA)',
     caracteristiques: 'Corps fonte ductile • Tamis inox 304 • Joint EPDM ACS • 16 bar • -15 à +140 °C',
     variantes: v([[50, 'F007TK', 'F4240C-EA0050'], [65, 'F007TL', 'F4240C-EA0065'], [80, 'F007TM', 'F4240C-EA0080'], [100, 'F007TP', 'F4240C-EA0100'], [125, 'F007TQ', 'F4240C-EA0125']]),
+  },
+
+  // ---------- Manchettes d'écartement ----------
+  {
+    id: 'manchette-1195', pnFixe: 'PN10', famille: 'manchettes', marque: 'Sferaco', montage: 'FLANGED_STANDARD', acs: false, page: 'p. 262',
+    nom: 'Manchette d’écartement à brides NF 29323 (série 1195)',
+    caracteristiques: 'Écartement NF 29323 • PN10/16, PN10 en DN200',
+    variantes: v([
+      [40, 'F04445', '1195040', 'Longueur 103 mm'], [50, 'F04446', '1195050', 'Longueur 99 mm'], [65, 'F04447', '1195065', 'Longueur 108 mm'],
+      [80, 'F04448', '1195080', 'Longueur 114 mm'], [100, 'F04449', '1195100', 'Longueur 120 mm'], [125, 'F04450', '1195125', 'Longueur 130 mm'],
+      [150, 'F04451', '1195150', 'Longueur 144 mm'], [200, 'F04452', '1195200', 'Longueur 168 mm'],
+    ]),
+  },
+  {
+    id: 'manchette-1196', famille: 'manchettes', marque: 'Sferaco', montage: 'FLANGED_STANDARD', acs: false, page: 'p. 262',
+    nom: 'Manchette d’écartement à brides DIN 3202 F4 avec purge 1/2" (série 1196)',
+    caracteristiques: 'Écartement DIN 3202 F4 • Purge 1/2" • PN10/16',
+    variantes: v([
+      [40, 'F04471', '1196040', 'Longueur 107 mm'], [50, 'F04463', '1196050', 'Longueur 107 mm'], [65, 'F04474', '1196065', 'Longueur 124 mm'],
+      [80, 'F04465', '1196080', 'Longueur 134 mm'], [100, 'F04464', '1196100', 'Longueur 138 mm'], [125, 'F04472', '1196125', 'Longueur 144 mm'],
+      [150, 'F04473', '1196150', 'Longueur 154 mm'],
+    ]),
   },
 ];

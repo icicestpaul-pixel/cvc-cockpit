@@ -87,11 +87,11 @@ export const JOINTS_ACS_ROSE: Record<number, { cosmac: string; ref: string; dim:
   200: { cosmac: 'F005AZ', ref: '335', dim: '220x273', label: 'Joint fibre ACS rose 2 mm DN200' },
 };
 
-export type BrideItem = { cosmac: string; ref: string; pn: string };
+export type BrideItem = { cosmac: string; ref: string; pn: string; trous?: number };
 
-export type BrideFamille = { label: string; marque: string; items: Record<number, BrideItem> };
+export type BrideFamille = { label: string; marque: string; items: Record<number, BrideItem>; /** Brides percées PN10, à partir du DN200. */ itemsPn10?: Record<number, BrideItem> };
 
-export type BrideType = 'collerette_11B1' | 'plate_01A' | 'taraudee_din';
+export type BrideType = 'collerette_11B1' | 'collerette_ez' | 'plate_01A' | 'taraudee_din' | 'taraudee_bsp';
 
 // Brides Sferaco (collerette à souder type 11/B1 par défaut, plate 01/A, taraudée DIN)
 export const FLANGES_CATALOG: Record<BrideType, BrideFamille> = {
@@ -104,12 +104,12 @@ export const FLANGES_CATALOG: Record<BrideType, BrideFamille> = {
       25: { cosmac: 'F31462', ref: '2100025', pn: '10/40' },
       32: { cosmac: 'F04072', ref: '2100032', pn: '10/40' },
       40: { cosmac: 'F04073', ref: '2100040', pn: '10/40' },
-      50: { cosmac: 'F04074', ref: '2100050', pn: '10/40' },
-      65: { cosmac: 'F04075', ref: '2100065', pn: '10/40' },
-      80: { cosmac: 'F04076', ref: '2100080', pn: '10/40' },
-      100: { cosmac: 'F30077', ref: '2100100', pn: '10/40' },
-      125: { cosmac: 'F19326', ref: '2100125', pn: '10/40' },
-      150: { cosmac: 'F04069', ref: '2100150', pn: '10/40' },
+      50: { cosmac: 'F04074', ref: '2100050', pn: '10/16' },
+      65: { cosmac: 'F04075', ref: '2100065', pn: '10/16' },
+      80: { cosmac: 'F04076', ref: '2100080', pn: '10/16' },
+      100: { cosmac: 'F30077', ref: '2100100', pn: '10/16' },
+      125: { cosmac: 'F19326', ref: '2100125', pn: '10/16' },
+      150: { cosmac: 'F04069', ref: '2100150', pn: '10/16' },
       200: { cosmac: 'F31309', ref: '2100200', pn: '16' },
       250: { cosmac: 'F31310', ref: '2100250', pn: '16' },
       300: { cosmac: 'F31311', ref: '2100300', pn: '16' },
@@ -125,10 +125,38 @@ export const FLANGES_CATALOG: Record<BrideType, BrideFamille> = {
       80: { cosmac: 'F27806', ref: '2121080', pn: '10/16' },
       100: { cosmac: 'F26353', ref: '2121101', pn: '10/16' },
       125: { cosmac: 'F27807', ref: '2121126', pn: '10/16' },
-      150: { cosmac: '', ref: '2121150', pn: '10/16' },
       200: { cosmac: 'F27810', ref: '2121201', pn: '16' },
       250: { cosmac: 'F27812', ref: '2121251', pn: '16' },
-      300: { cosmac: '', ref: '2121301', pn: '16' },
+    },
+    itemsPn10: {
+      200: { cosmac: 'F27809', ref: '2121200', pn: '10' },
+      250: { cosmac: 'F27811', ref: '2121250', pn: '10' },
+    },
+  },
+  collerette_ez: {
+    label: 'Bride à collerette EZ à souder type 11/B1',
+    marque: 'Sferaco',
+    items: {
+      40: { cosmac: 'F25327', ref: '2153040', pn: '10/40' },
+      50: { cosmac: 'F15342', ref: '2153050', pn: '10/16' },
+      65: { cosmac: 'F15343', ref: '2153065', pn: '10/16' },
+      80: { cosmac: 'F26354', ref: '2153080', pn: '10/16' },
+      100: { cosmac: 'F15340', ref: '2153100', pn: '10/16' },
+      125: { cosmac: 'F11893', ref: '2153125', pn: '10/16' },
+      150: { cosmac: 'F15341', ref: '2153150', pn: '10/16' },
+    },
+  },
+  taraudee_bsp: {
+    label: 'Bride taraudée BSP face surélevée type 13/B1',
+    marque: 'Sferaco',
+    items: {
+      25: { cosmac: 'F31586', ref: '2123025', pn: '10/40' },
+      32: { cosmac: 'F31434', ref: '2123032', pn: '10/40' },
+      40: { cosmac: 'F31435', ref: '2123040', pn: '10/40' },
+      50: { cosmac: 'F31436', ref: '2123050', pn: '10/16' },
+      65: { cosmac: 'F31437', ref: '2123065', pn: '10/16', trous: 4 },
+      80: { cosmac: 'F31438', ref: '2123080', pn: '10/16' },
+      100: { cosmac: 'F31439', ref: '2123100', pn: '10/16' },
     },
   },
   taraudee_din: {
@@ -147,8 +175,10 @@ export const FLANGES_CATALOG: Record<BrideType, BrideFamille> = {
 
 export const BRIDES_LABELS: Record<BrideType, string> = {
   collerette_11B1: 'Collerette 11/B1',
+  collerette_ez: 'Collerette EZ 11/B1',
   plate_01A: 'Plate 01/A',
   taraudee_din: 'Taraudée DIN',
+  taraudee_bsp: 'Taraudée BSP 13/B1',
 };
 
 export type Pn = 'PN10' | 'PN16';
@@ -179,13 +209,13 @@ export const NUTS_BY_M: Record<number, { cosmac: string; ref: string; label: str
 
 /** Alternative aux tirants : tige filetée zinguée de 1 m (TFZ, catalogue Cosmac 2014). */
 export const THREADED_RODS: Record<number, { cosmac: string; label: string; marque: string }> = {
-  16: { cosmac: 'F14911', label: 'Tige filetée zinguée 1 m M16 (TFZ16)', marque: 'LM Fixations' },
-  20: { cosmac: 'F14912', label: 'Tige filetée zinguée 1 m M20 (TFZ20)', marque: 'LM Fixations' },
+  16: { cosmac: 'F14911', label: 'Tige filetée zinguée 1 m M16 (TFZ16)', marque: 'Plafometal' },
+  20: { cosmac: 'F14912', label: 'Tige filetée zinguée 1 m M20 (TFZ20)', marque: 'Plafometal' },
   24: { cosmac: 'F14913', label: 'Tige filetée zinguée 1 m M24 (TFZ24)', marque: 'LM Fixations' },
 };
 
-/** Boulon zingué TH 6.8 (LM Fixations, catalogue Cosmac 2014) : B1250Z à B2490Z. */
-export type BoulonZingue = { dim: string; ref: string; cosmac: string; alerte?: string };
+/** Boulon ou vis zingué TH 6.8 (LM Fixations), catalogue 2026-2027 p. 324. */
+export type BoulonZingue = { dim: string; ref: string; cosmac: string; alerte?: string; /** Code absent du catalogue 2026-2027. */ ancien?: boolean };
 
 const boulon = (dim: string, ref: string, cosmac: string, alerte?: string): BoulonZingue => ({ dim, ref, cosmac, alerte });
 const lesDeux = (b: BoulonZingue): Record<Pn, BoulonZingue> => ({ PN10: b, PN16: b });
@@ -205,33 +235,31 @@ export const FLANGE_HOLES: Record<number, Record<Pn, number>> = {
 /** Nombre de trous par bride pour un DN et un PN. */
 export const trousParBride = (dn: number, pn: Pn): number => FLANGE_HOLES[dn]?.[pn] ?? 4;
 
-// Boulonnerie zinguée TH 6.8 du catalogue Cosmac 2014.
+// Boulonnerie zinguée TH 6.8, p. 324. Le M24x90 n'y figure pas : code du catalogue Cosmac 2014.
 const B1250 = boulon('M12x50', 'B1250Z', 'F14888');
 const B1660 = boulon('M16x60', 'B1660Z', 'F14891');
 const B1670 = boulon('M16x70', 'B1670Z', 'F14892');
 const B2080 = boulon('M20x80', 'B2080Z', 'F14894');
-const B2490 = boulon('M24x90', 'B2490Z', 'F14895');
+const B2490: BoulonZingue = { ...boulon('M24x90', 'B2490Z', 'F14895'), ancien: true };
 const V1630 = boulon('M16x30', 'V1630Z', 'F14917');
 const V1635 = boulon('M16x35', 'V1635Z', 'F14918');
 const V1640 = boulon('M16x40', 'V1640Z', 'F14919');
-const V2045 = boulon('M20x45', 'V2045Z', 'F14920');
-const V2080 = boulon('M20x80', 'V2080Z', 'F14921');
-const V2480 = boulon('M24x80', 'V2480Z', 'F14922');
+/** Taille demandée par le tableau p. 262, sans code article dans le catalogue. */
+const sansCode = (dim: string, alerte = 'taille du tableau p. 262, absente de la page 324'): BoulonZingue => boulon(dim, '', '', alerte);
 
 /** Boulon plus long que le tableau de la page 262 : la taille du tableau n'a pas de code Cosmac connu. */
 const plusLong = (b: BoulonZingue, tableau: string): BoulonZingue => ({
   ...b,
-  alerte: `le tableau p. 262 indique ${tableau}, code Cosmac non fourni ; ${b.dim} retenu`,
+  alerte: `le tableau p. 262 indique ${tableau}, absent de la page 324 ; ${b.dim} retenu`,
 });
 
 /**
  * Boulons pour l'assemblage de 2 brides, d'après le tableau p. 262 du catalogue 2026-2027.
- * DN80 à DN125 : lignes masquées sur la photo, M16x70 conservé et à vérifier.
  */
 export const STANDARD_FLANGE_BOLTS: Record<number, Record<Pn, BoulonZingue>> = {
   15: lesDeux(B1250), 20: lesDeux(B1250), 25: lesDeux(B1250),
   32: lesDeux(plusLong(B1660, 'M16x50')), 40: lesDeux(B1660), 50: lesDeux(B1660), 65: lesDeux(B1660),
-  80: lesDeux(B1670), 100: lesDeux(B1670), 125: lesDeux(B1670),
+  80: lesDeux(B1660), 100: lesDeux(B1660), 125: lesDeux(B1670),
   150: lesDeux(plusLong(B2080, 'M20x70')),
   200: { PN10: plusLong(B2080, 'M20x70'), PN16: B2080 },
   250: { PN10: B2080, PN16: B2490 },
@@ -239,15 +267,18 @@ export const STANDARD_FLANGE_BOLTS: Record<number, Record<Pn, BoulonZingue>> = {
 };
 
 /**
- * Vis H pour oreilles taraudées : 1 vis par trou et par côté de la vanne.
- * Même diamètre que le perçage de la bride.
+ * Vis H pour oreilles taraudées, tableau « Emploi des Vis » p. 262 : 1 vis par trou et par côté de la vanne.
+ * La longueur n'est jamais remplacée : une vis trop longue bute dans l'oreille, une trop courte ne tient pas.
+ * PN10 en DN250 et DN300 : le tableau imprime 4 vis M16x55 en rouge, contredit par les 12 trous de la page 324.
  */
+const V_PN10_A_CONFIRMER = sansCode('M20, longueur à confirmer', 'le tableau p. 262 indique 4 vis M16x55, mais la bride PN10 a 12 trous');
 export const LUG_SCREWS: Record<number, Record<Pn, BoulonZingue>> = {
-  32: lesDeux(V1630), 40: lesDeux(V1635), 50: lesDeux(V1635),
-  65: lesDeux(V1640), 80: lesDeux(V1640), 100: lesDeux(V1640), 125: lesDeux(V1640),
-  150: lesDeux(V2045), 200: lesDeux(V2080),
-  250: { PN10: V2080, PN16: V2480 },
-  300: { PN10: V2080, PN16: V2480 },
+  32: lesDeux(sansCode('M16x55')), 40: lesDeux(V1630), 50: lesDeux(V1635),
+  65: lesDeux(V1640), 80: lesDeux(V1640), 100: lesDeux(sansCode('M16x45')), 125: lesDeux(sansCode('M16x50')),
+  150: lesDeux(sansCode('M20x50')),
+  200: { PN10: sansCode('M20x50'), PN16: sansCode('M20x55') },
+  250: { PN10: V_PN10_A_CONFIRMER, PN16: sansCode('M24x65') },
+  300: { PN10: V_PN10_A_CONFIRMER, PN16: sansCode('M24x65') },
 };
 
 /** Robinet de rinçage filtre EZfitt (option des filtres à brides). */
@@ -259,7 +290,7 @@ export const RINCAGE_FILTRE: Record<'1/2' | '3/4', { cosmac: string; ref: string
 export const rinçagePourDn = (dn: number): { cosmac: string; ref: string; label: string } =>
   dn <= 100 ? RINCAGE_FILTRE['1/2'] : RINCAGE_FILTRE['3/4'];
 
-export type VarianteEquipement = { dn: number; cosmac: string; ref: string };
+export type VarianteEquipement = { dn: number; cosmac: string; ref: string; detail?: string };
 
 export type Equipement = {
   id: string;
@@ -276,6 +307,8 @@ export type Equipement = {
   optionRincage?: boolean;
   /** Catalogue Cosmac d'où viennent les codes ("Cosmac 2014", "Les Essentiels 2017"). */
   source?: string;
+  /** PN imposé par le catalogue à partir du DN200. */
+  pnFixe?: Pn;
   /** Page du catalogue 2026-2027. */
   page?: string;
   variantes: VarianteEquipement[];
@@ -284,7 +317,7 @@ export type Equipement = {
 const EQUIPEMENTS_INITIAUX: Equipement[] = [
   // ---------- 1. Vannes papillons (COSMAC p. 260-261) ----------
   {
-    id: 'tec-cent-ch', famille: 'papillons', sousFamille: 'wafer', marque: 'Tecofi', montage: 'WAFER_LUG_CENTERING', acs: false,
+    id: 'tec-cent-ch', famille: 'papillons', sousFamille: 'wafer', marque: 'Tecofi', montage: 'WAFER_LUG_CENTERING', acs: false, page: 'p. 261',
     nom: 'Vanne papillon oreilles de centrage fonte GGG40 — EPDM CH Non ACS',
     caracteristiques: 'Corps fonte ductile GGG40 époxy bleu • Papillon fonte ductile GGG40 • Manchette EPDM CH • +130 °C • PN10/16 • Levier',
     variantes: [
@@ -297,7 +330,7 @@ const EQUIPEMENTS_INITIAUX: Equipement[] = [
     ],
   },
   {
-    id: 'tec-cent-acs', famille: 'papillons', sousFamille: 'wafer', marque: 'Tecofi', montage: 'WAFER_LUG_CENTERING', acs: true,
+    id: 'tec-cent-acs', famille: 'papillons', sousFamille: 'wafer', marque: 'Tecofi', montage: 'WAFER_LUG_CENTERING', acs: true, page: 'p. 261',
     nom: 'Vanne papillon oreilles de centrage GGG40 — Papillon Inox 316 ACS',
     caracteristiques: 'Corps fonte GGG40 époxy bleu • Papillon inox 316 • Manchette EPDM ACS • +130 °C • PN10/16 • Levier',
     variantes: [
@@ -312,7 +345,7 @@ const EQUIPEMENTS_INITIAUX: Equipement[] = [
     ],
   },
   {
-    id: 'tec-tar-ch', famille: 'papillons', sousFamille: 'lug', marque: 'Tecofi', montage: 'LUG_TAPPED', acs: false,
+    id: 'tec-tar-ch', famille: 'papillons', sousFamille: 'lug', marque: 'Tecofi', montage: 'LUG_TAPPED', acs: false, page: 'p. 261',
     nom: 'Vanne papillon oreilles taraudées fonte GG25 — EPDM CH Non ACS',
     caracteristiques: 'Corps fonte GG25 époxy bleu • Papillon fonte ductile • Manchette EPDM CH • +130 °C • PN10/16 • Levier (DN200 à 300 : réducteur)',
     variantes: [
@@ -328,7 +361,7 @@ const EQUIPEMENTS_INITIAUX: Equipement[] = [
     ],
   },
   {
-    id: 'tec-tar-acs', famille: 'papillons', sousFamille: 'lug', marque: 'Tecofi', montage: 'LUG_TAPPED', acs: true,
+    id: 'tec-tar-acs', famille: 'papillons', sousFamille: 'lug', marque: 'Tecofi', montage: 'LUG_TAPPED', acs: true, page: 'p. 261',
     codesACompleter: true,
     nom: 'Vanne papillon oreilles taraudées GGG40 — Papillon Inox 316 ACS',
     caracteristiques: 'Corps fonte GGG40 époxy bleu • Papillon inox 316 • Manchette EPDM ACS • +130 °C • PN10/16 • Levier',
@@ -346,7 +379,7 @@ const EQUIPEMENTS_INITIAUX: Equipement[] = [
     ],
   },
   {
-    id: 'tec-tar-red-acs', famille: 'papillons', sousFamille: 'lug', marque: 'Tecofi', montage: 'LUG_TAPPED', acs: true,
+    id: 'tec-tar-red-acs', famille: 'papillons', sousFamille: 'lug', marque: 'Tecofi', montage: 'LUG_TAPPED', acs: true, page: 'p. 261',
     codesACompleter: true,
     nom: 'Vanne papillon oreilles taraudées GS — Inox 316 ACS, réducteur manuel',
     caracteristiques: 'Corps fonte GS époxy bleu • Papillon inox 316 • Manchette EPDM ACS • +130 °C • PN10/16 • Réducteur manuel',

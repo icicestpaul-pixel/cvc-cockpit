@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BRIDES_LABELS,
   EQUIPEMENTS,
@@ -13,14 +13,17 @@ import {
   type Pn,
 } from './vannesEquipementsData';
 import EquipementIcon from './EquipementIcon';
+import Vanne3D from './Vanne3D';
 import {
   VANNE_VIDE,
   apercuKit,
+  brideItem,
   brideRetenue,
   equipementDe,
   libelleDn,
   libelleQuantite,
   pnEffectif,
+  vue3D,
   type ChoixVanne,
 } from './regles';
 
@@ -40,14 +43,16 @@ function normaliser(x: ChoixVanne, eq: Equipement | undefined): ChoixVanne {
     equipementId: eq.id,
     dn,
     qty: Math.max(1, Math.floor(x.qty) || 1),
-    pn: dn >= 200 ? (x.pn === 'PN10' ? 'PN10' : 'PN16') : 'PN10',
+    pn: pnEffectif(dn, x.pn === 'PN10' ? 'PN10' : 'PN16', eq.pnFixe),
   };
 }
 
 const BRIDES: [BrideType, string][] = [
   ['collerette_11B1', 'Collerette 11/B1'],
+  ['collerette_ez', 'Collerette EZ 11/B1'],
   ['plate_01A', 'Plate 01/A'],
   ['taraudee_din', 'Taraudée DIN'],
+  ['taraudee_bsp', 'Taraudée BSP 13/B1'],
 ];
 
 const PNS: [Pn, string][] = [
@@ -96,11 +101,17 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
   const enCours = x.id !== '' && liste.some((e) => e.id === x.id);
   const familleEquipements = EQUIPEMENTS.filter((e) => e.famille === famille);
   const infoFamille = FAMILLES.find((f) => f.id === famille);
+  const trois = eq ? vue3D(x) : null;
   const kit = eq ? apercuKit(x) : [];
   const montage = eq?.montage;
   const aBrides = montage !== undefined && montage !== 'THREADED';
   const tirantsPossibles = x.avecKit && (montage === 'WAFER_LUG_CENTERING' || montage === 'WAFER_CHECK_VALVE');
-  const brideAttendue = aBrides ? brideRetenue(x.bride, x.dn) : null;
+  const brideAttendue = aBrides ? brideRetenue(x.bride, x.dn, x.pn) : null;
+
+  const fiche = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (brouillon.equipementId) fiche.current?.scrollIntoView({ block: 'start' });
+  }, [brouillon.equipementId]);
 
   const maj = (patch: Partial<ChoixVanne>): void => setBrouillon((d) => ({ ...d, ...patch }));
 
@@ -125,8 +136,8 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
     const e = equipementDe(c.equipementId);
     if (!e) return '';
     const morceaux = [MONTAGE_LABELS[e.montage], libelleDn(c.dn)];
-    if (e.montage !== 'THREADED' && c.avecKit) morceaux.push(BRIDES_LABELS[brideRetenue(c.bride, c.dn).type]);
-    if (e.montage === 'FLANGED_STANDARD' && c.avecKit && c.dn >= 200) morceaux.push(pnEffectif(c.dn, c.pn));
+    if (e.montage !== 'THREADED' && c.avecKit) morceaux.push(BRIDES_LABELS[brideRetenue(c.bride, c.dn, pnEffectif(c.dn, c.pn, e.pnFixe)).type]);
+    if (e.montage === 'FLANGED_STANDARD' && c.avecKit && c.dn >= 200) morceaux.push(pnEffectif(c.dn, c.pn, e.pnFixe));
     if (e.montage !== 'THREADED' && !c.avecKit) morceaux.push('vanne nue');
     return morceaux.join(' • ');
   };
@@ -152,7 +163,7 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
               className={`pill van-tab ${famille === f.id ? 'pill-on' : ''}`}
               onClick={() => {
                 setFamille(f.id);
-                if (eq && eq.famille !== f.id) setBrouillon({ ...VANNE_VIDE });
+                if (eq) setBrouillon({ ...VANNE_VIDE });
               }}
             >
               <EquipementIcon famille={f.id} size={18} />
@@ -161,7 +172,7 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
           ))}
         </div>
         <p className="hint">{infoFamille?.hint}</p>
-        {[false, true].map((ancien) => {
+        {!eq && [false, true].map((ancien) => {
           const cartes = familleEquipements.filter((e) => Boolean(e.source) === ancien);
           if (cartes.length === 0) return null;
           const grille = (
@@ -169,7 +180,7 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
           {cartes.map((e) => (
             <div
               key={e.id}
-              className={`choice menu-card ${e.id === eq?.id ? 'choice-on' : ''}`}
+              className="choice menu-card"
               role="button"
               tabIndex={0}
               onClick={() => choisir(e)}
@@ -201,7 +212,7 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
         </div>
           );
           return ancien ? (
-            <details key="ancien" className="question" open={Boolean(eq?.source) || undefined}>
+            <details key="ancien" className="question">
               <summary>Références d’anciens catalogues, à confirmer ({cartes.length})</summary>
               {grille}
             </details>
@@ -212,7 +223,7 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
       </section>
 
       {eq && (
-        <section className="card">
+        <section className="card van-fiche" ref={fiche}>
           <div className="rad-tete">
             <h2>
               {eq.nom} <span className="marque-chip">{eq.marque}</span> {eq.acs && <AcsBadge />}
@@ -222,6 +233,7 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
             </button>
           </div>
           <p className="hint">{eq.caracteristiques}</p>
+          {trois && <Vanne3D params={trois.params} etiquettes={trois.etiquettes} />}
           {eq.codesACompleter && (
             <p className="bom-warning">
               Les codes Cosmac de cette famille ne sont pas encore renseignés : les lignes du listing seront marquées
@@ -265,18 +277,12 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
                   {x.dn >= 200 && (
                     <div className="question">
                       <div className="question-title">Pression nominale (à partir du DN200)</div>
-                      <Pastilles<Pn> options={PNS} value={x.pn} onPick={(pn) => maj({ pn })} />
+                      <Pastilles<Pn> options={eq.pnFixe ? PNS.filter(([p]) => p === eq.pnFixe) : PNS} value={x.pn} onPick={(pn) => maj({ pn })} />
                       <p className="hint">
                         {x.pn === 'PN16'
                           ? 'PN16 : 12 trous par bride.'
                           : `PN10 : ${trousParBride(x.dn, 'PN10')} trous par bride.`}
                       </p>
-                      {x.pn === 'PN10' && (
-                        <p className="bom-warning">
-                          Les brides du catalogue sont percées en PN16 à partir du DN200 : elles ne vont pas avec un
-                          équipement PN10.
-                        </p>
-                      )}
                     </div>
                   )}
                   <div className="question">
@@ -284,11 +290,11 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
                     <Pastilles<BrideType> options={BRIDES} value={x.bride} onPick={(bride) => maj({ bride })} />
                     <p className="hint">
                       {FLANGES_CATALOG[x.bride].label} — {FLANGES_CATALOG[x.bride].marque}
-                      {FLANGES_CATALOG[x.bride].items[x.dn] ? '' : ` (indisponible en DN ${x.dn})`}
+                      {brideItem(x.bride, x.dn, x.pn) ? '' : ` (absente du catalogue en DN ${x.dn}${x.dn >= 200 ? ` ${x.pn}` : ''})`}
                     </p>
                     {brideAttendue?.substitut && (
                       <p className="bom-warning">
-                        Bride {BRIDES_LABELS[x.bride]} indisponible en DN {x.dn} : bride à collerette 11/B1 retenue.
+                        Bride {BRIDES_LABELS[x.bride]} indisponible en DN {x.dn} : {BRIDES_LABELS[brideAttendue.type]} retenue.
                       </p>
                     )}
                   </div>
@@ -439,7 +445,14 @@ export default function VannesConfigurator({ liste, onChange, onHome, onDevis }:
                     </span>
                   </div>
                   <div className="cloud-row-actions">
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBrouillon({ ...c })}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setFamille(e.famille);
+                        setBrouillon({ ...c });
+                      }}
+                    >
                       Modifier
                     </button>
                     <button
