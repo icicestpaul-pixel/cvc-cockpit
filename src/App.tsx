@@ -25,6 +25,7 @@ import {
 } from './core/supabase';
 import Configurator from './modules/chaudieres-atlantic/Configurator';
 import RubisConfigurator from './modules/rubis-atlantic/RubisConfigurator';
+import InstallationPanel from './modules/installation/InstallationPanel';
 import RadiateursConfigurator from './modules/radiateurs/RadiateursConfigurator';
 import VannesConfigurator from './modules/vannes-equipements/VannesConfigurator';
 import {
@@ -416,6 +417,31 @@ export default function App() {
         lines: visible.filter((l) => packGroupOf(l, catalog) === g.key),
       })).filter((g) => g.lines.length > 0),
     [visible, catalog],
+  );
+
+  // Vue 3D et pack à droite des configurateurs Varmax 2, Varfree Evo et Rubis Evo :
+  // lignes de ces deux modules et lignes libres, sans les radiateurs ni les vannes.
+  const installation = (
+    <InstallationPanel
+      groupes={packGroups
+        .map((g) => ({
+          ...g,
+          lines: g.lines.filter(
+            (l) =>
+              l.manual ||
+              'manual' in l.origin ||
+              l.origin.moduleId === BOILER_MODULE_ID ||
+              l.origin.moduleId === RUBIS_MODULE_ID,
+          ),
+        }))
+        .filter((g) => g.lines.length > 0)}
+      reglages={{ kW: answers.chaudiere?.kW ?? 0, flue: answers.chaudiere?.flue ?? 'B23' }}
+      nomProjet={project.name}
+      onQty={(key, q) => setProject((p) => ({ ...p, lines: setQty(p.lines, key, q) }))}
+      onToggle={(key) => setProject((p) => ({ ...p, lines: toggleRemoved(p.lines, key) }))}
+      onDelete={(key) => setProject((p) => ({ ...p, lines: removeManualLine(p.lines, key) }))}
+      onListing={goPack}
+    />
   );
 
   const priced = useMemo(() => {
@@ -1105,27 +1131,33 @@ export default function App() {
               <p className="hint">Chargement du catalogue…</p>
             </div>
           ) : view === 'boiler' && answers.chaudiere ? (
-            <Configurator
-              catalog={catalog}
-              answers={answers.chaudiere}
-              onChange={(next) => setAnswers((prev) => ({ ...prev, chaudiere: next }))}
-              onReset={() => setAnswers((prev) => ({ ...prev, chaudiere: DEFAULT_ANSWERS }))}
-              onHome={() => setView('home')}
-              onDevis={goPack}
-              rubisInPack={answers.rubis !== null}
-              onAddRubis={openRubis}
-              onRemoveRubis={removeRubis}
-            />
+            <div className="avec-installation">
+              <Configurator
+                catalog={catalog}
+                answers={answers.chaudiere}
+                onChange={(next) => setAnswers((prev) => ({ ...prev, chaudiere: next }))}
+                onReset={() => setAnswers((prev) => ({ ...prev, chaudiere: DEFAULT_ANSWERS }))}
+                onHome={() => setView('home')}
+                onDevis={goPack}
+                rubisInPack={answers.rubis !== null}
+                onAddRubis={openRubis}
+                onRemoveRubis={removeRubis}
+              />
+              {installation}
+            </div>
           ) : view === 'rubis' && answers.rubis ? (
-            <RubisConfigurator
-              catalog={catalog}
-              answers={answers.rubis}
-              onChange={(next) => setAnswers((prev) => ({ ...prev, rubis: next }))}
-              onReset={() => setAnswers((prev) => ({ ...prev, rubis: DEFAULT_RUBIS }))}
-              onHome={() => setView('home')}
-              onDevis={goPack}
-              boilerPower={boilerPowerKw(answers.chaudiere)}
-            />
+            <div className="avec-installation">
+              <RubisConfigurator
+                catalog={catalog}
+                answers={answers.rubis}
+                onChange={(next) => setAnswers((prev) => ({ ...prev, rubis: next }))}
+                onReset={() => setAnswers((prev) => ({ ...prev, rubis: DEFAULT_RUBIS }))}
+                onHome={() => setView('home')}
+                onDevis={goPack}
+                boilerPower={boilerPowerKw(answers.chaudiere)}
+              />
+              {installation}
+            </div>
           ) : view === 'radiateurs' ? (
             radErreur ? (
               <div className="card">
