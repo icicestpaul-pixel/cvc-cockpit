@@ -318,11 +318,13 @@ export type ChoixRadiateur = {
   ral?: string; ralTxt?: string; opts?: Record<string, boolean>;
   /** Robinetterie : mode et diamètre. */
   robMode?: ModeRobinet; dia?: DiametreRob;
+  /** Quantités modifiées à la main dans le pack, par code produit (0 = ligne retirée). Absent = quantité automatique. */
+  pack?: Record<string, number>;
 };
 export const RADIATEUR_DEFAUT: ChoixRadiateur = {
   id: '', piece: '', modele: 'Reggane 3010 Compact', code: 'fini-22k-600-1000', qty: 1, regime: '75', besoin: null,
-  c: 'L', marque: 'G', forme: 'e', corps: '', tete: '', tube: '',
-  te: 75, ts: 65, ti: 20, support: 'MUR', ral: '', opts: {}, robMode: 'TH', dia: '1/2',
+  c: 'L', marque: '', forme: 'e', corps: '', tete: '', tube: '',
+  te: 75, ts: 65, ti: 20, support: 'MUR', fixation: 'AUCUNE', ral: '', opts: {}, robMode: 'NON', dia: '1/2',
 };
 const estKit = (code: string): boolean => ROBINETTERIE[code]?.role.startsWith('kit') ?? false;
 
@@ -359,7 +361,17 @@ export function normaliser(x: Partial<ChoixRadiateur>, cat: CatalogueRadiateurs)
   r.ts = Number.isFinite(Number(r.ts)) && Number(r.ts) > 0 ? Number(r.ts) : r.regime === '55' ? 45 : r.regime === '45' ? 35 : 65;
   r.ti = Number.isFinite(Number(r.ti)) && Number(r.ti) > 0 ? Number(r.ti) : 20;
   r.support = r.support && ['MUR', 'CLOISON', 'SOL', 'MIXTE'].includes(r.support) ? r.support : 'MUR';
-  if (r.fixation === undefined) r.fixation = '';
+  // Fixation facultative : un choix vide ou devenu invalide vaut « sans fixation ».
+  const fixIds = fixationsRadiateur(r, cat).filter((f) => f.supports.includes(r.support as SupportRadiateur)).map((f) => f.id);
+  r.fixation = r.fixation && (r.fixation === 'AUCUNE' || fixIds.includes(r.fixation)) ? r.fixation : 'AUCUNE';
+  // Quantités du pack modifiées à la main : nombres entiers positifs ou nuls (0 = retiré).
+  r.pack = r.pack && typeof r.pack === 'object'
+    ? Object.fromEntries(
+        Object.entries(r.pack)
+          .filter(([, v]) => typeof v === 'number' && Number.isFinite(v))
+          .map(([code, v]) => [code, Math.max(0, Math.round(v))]),
+      )
+    : undefined;
   r.ral = typeof r.ral === 'string' ? r.ral : '';
   r.ralTxt = typeof r.ralTxt === 'string' ? r.ralTxt : '';
   r.opts = r.opts && typeof r.opts === 'object' ? r.opts : {};
@@ -476,11 +488,11 @@ function pieAmovible(ep?: number): string | undefined {
   return ep === 65 ? 'fini-6903021' : ep === 95 ? 'fini-6903022' : ep === 120 ? 'fini-6903023' : undefined;
 }
 
-/** Fixation retenue : choix explicite s'il est valide, sinon la première compatible avec le support. */
+/** Fixation retenue : uniquement le choix explicite de l'utilisateur. Aucune fixation choisie = aucune fixation au pack. */
 export function fixationActive(r: ChoixRadiateur, cat: CatalogueRadiateurs): FixationRadiateur | null {
-  if (r.fixation === 'AUCUNE') return null;
+  if (!r.fixation || r.fixation === 'AUCUNE') return null;
   const dispo = fixationsRadiateur(r, cat).filter((f) => f.supports.includes(r.support ?? 'MUR'));
-  return dispo.find((f) => f.id === r.fixation && f.ok) ?? dispo.find((f) => f.ok) ?? null;
+  return dispo.find((f) => f.id === r.fixation && f.ok) ?? null;
 }
 
 /** Pièces de fixation par radiateur. */
@@ -533,21 +545,34 @@ export function kit(x: ChoixRadiateur, cat: CatalogueRadiateurs): PieceKit[] {
 const giacominiAConfirmer = (r: ChoixRadiateur): boolean => r.c === 'E' && r.marque === 'G' && r.tete.startsWith('giacomini-');
 
 /** Une seule ligne par référence pour tout le projet, avec les pièces de la maison en note. */
+/** Lignes d'un radiateur (radiateur, robinetterie, fixations, options), avec les quantités saisies à la main dans le pack. */
+export function packRadiateur(r: ChoixRadiateur, cat: CatalogueRadiateurs): PieceKit[] {
+  const auto = new Map<string, number>();
+  for (const k of [...kit(r, cat), ...kitFixation(r, cat), ...kitOptions(r, cat)]) {
+    auto.set(k.code, (auto.get(k.code) ?? 0) + Math.ceil((k.n * r.qty) / k.lot));
+  }
+  return [...auto].map(([code, n]) => {
+    const mod = r.pack?.[code];
+    const qty = mod !== undefined ? Math.max(0, Math.round(mod)) : n;
+    return { code, n: qty, lot: 1 };
+  }).filter((p) => p.n > 0);
+}
+
 export function genererRadiateurs(liste: ChoixRadiateur[], cat: CatalogueRadiateurs): GeneratedLine[] {
-  const sommes = new Map<string, { n: number; lot: number; pieces: Map<string, number>; note: string }>();
+  const sommes = new Map<string, { n: number; pieces: Map<string, number>; note: string }>();
   for (const e of liste) {
     const r = normaliser(e, cat);
-    for (const k of [...kit(r, cat), ...kitFixation(r, cat), ...kitOptions(r, cat)]) {
-      const s = sommes.get(k.code) ?? { n: 0, lot: k.lot, pieces: new Map<string, number>(), note: '' };
-      s.n += k.n * r.qty;
-      if (k.code === r.code && r.piece.trim()) s.pieces.set(r.piece.trim(), (s.pieces.get(r.piece.trim()) ?? 0) + r.qty);
+    for (const k of packRadiateur(r, cat)) {
+      const s = sommes.get(k.code) ?? { n: 0, pieces: new Map<string, number>(), note: '' };
+      s.n += k.n;
+      if (k.code === r.code && r.piece.trim()) s.pieces.set(r.piece.trim(), (s.pieces.get(r.piece.trim()) ?? 0) + k.n);
       if (k.code === r.tete && giacominiAConfirmer(r)) s.note = 'À confirmer par Giacomini sur un insert intégré Finimetal.';
       if (k.code === 'fini-g00um0000a') s.note = 'Raccordement latéral : remplace les bouchons des 2 orifices du bas.';
       sommes.set(k.code, s);
     }
   }
   return [...sommes].map(([productId, s]) => ({
-    productId, qty: Math.ceil(s.n / s.lot),
+    productId, qty: s.n,
     note: [[...s.pieces].map(([p, n]) => (n > 1 ? `${p} x ${n}` : p)).join(', '), s.note].filter(Boolean).join(' ') || undefined,
   }));
 }

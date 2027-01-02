@@ -277,7 +277,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
   const fixActive = fixationActive(r, cat);
 
   // ---- Robinetterie ----
-  const robMode: ModeRobinet = r.robMode ?? 'TH';
+  const robMode: ModeRobinet = r.robMode ?? 'NON';
   const dia: DiametreRob = r.dia ?? '1/2';
   const formeKey: Forme = r.forme === 'd' ? 'd' : 'e';
   const marque = r.marque;
@@ -298,19 +298,34 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
   const ral = r.ral ?? '';
   const opter = (cle: string, v: boolean): void => maj({ opts: { ...(r.opts ?? {}), [cle]: v } });
 
-  // ---- Pack (aperçu pour un radiateur) ----
-  type LignePack = { role: string; code: string; label: string; qty: number };
+  // ---- Pack (aperçu pour un radiateur, quantités modifiables) ----
+  type LignePack = { role: string; code: string; label: string; qty: number; auto: number };
+  const packMods = r.pack ?? {};
+  const autoPack = new Map<string, LignePack>();
+  const ajouterPack = (role: string, code: string, n: number, lot: number): void => {
+    const q = Math.ceil(n / lot) * qty;
+    const e = autoPack.get(code);
+    if (e) e.auto += q;
+    else autoPack.set(code, { role, code, label: nomProduit(code), qty: q, auto: q });
+  };
+  for (const x of kit(r, cat)) ajouterPack(roleDe(x.code, r.code), x.code, x.n, x.lot);
+  for (const x of kitFixation(r, cat)) ajouterPack('Fixation', x.code, x.n, x.lot);
+  for (const x of kitOptions(r, cat)) ajouterPack(x.code === 'fini-6903121' ? 'Adaptation' : 'Option', x.code, x.n, x.lot);
   const lignesPack: LignePack[] = [];
-  for (const x of kit(r, cat)) {
-    lignesPack.push({ role: roleDe(x.code, r.code), code: x.code, label: nomProduit(x.code), qty: Math.ceil(x.n / x.lot) * qty });
-  }
-  for (const x of kitFixation(r, cat)) {
-    lignesPack.push({ role: 'Fixation', code: x.code, label: nomProduit(x.code), qty: Math.ceil(x.n / x.lot) * qty });
-  }
-  for (const x of kitOptions(r, cat)) {
-    lignesPack.push({ role: x.code === 'fini-6903121' ? 'Adaptation' : 'Option', code: x.code, label: nomProduit(x.code), qty: Math.ceil(x.n / x.lot) * qty });
+  const lignesRetirees: LignePack[] = [];
+  for (const l of autoPack.values()) {
+    const mod = packMods[l.code];
+    l.qty = mod !== undefined ? Math.max(0, Math.round(mod)) : l.auto;
+    if (l.qty > 0) lignesPack.push(l);
+    else lignesRetirees.push(l);
   }
   const nbPieces = lignesPack.reduce((a, b) => a + b.qty, 0);
+  const setQtyPack = (code: string, q: number): void => maj({ pack: { ...packMods, [code]: Math.max(0, Math.round(q)) } });
+  const remettrePack = (code: string): void => {
+    const p = { ...packMods };
+    delete p[code];
+    maj({ pack: Object.keys(p).length ? p : undefined });
+  };
 
   const valider = (): void => {
     const e: ChoixRadiateur = { ...r, id: enCours ? r.id : `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` };
@@ -321,7 +336,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
     const codes = [...pieces(e), ...(ancien ? pieces(ancien) : [])];
     onChange(enCours ? liste.map((x) => (x.id === r.id ? e : x)) : [...liste, e], codes);
     setUi((u) => ({ ...u, manuel: false }));
-    setBrouillon((d) => normaliser({ ...d, id: '', piece: '', opts: {} }, cat));
+    setBrouillon((d) => normaliser({ ...d, id: '', piece: '', opts: {}, pack: undefined }, cat));
   };
 
   // ---- 3D ----
@@ -523,7 +538,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
           <Carte
             titre="4. Fixation"
             droite={(() => {
-              const etat = fixActive ? (fixActive.inclus ? ['Incluse, rien à ajouter', 'radx-badge-vert'] : ['Ajoutée au pack', 'radx-badge-bleu']) : r.fixation === 'AUCUNE' ? ['Aucune', 'radx-badge-gris'] : ['Aucune compatible', 'radx-badge-rouge'];
+              const etat = fixActive ? (fixActive.inclus ? ['Incluse, rien à ajouter', 'radx-badge-vert'] : ['Ajoutée au pack', 'radx-badge-bleu']) : ['Sans fixation', 'radx-badge-gris'];
               return <span className={`radx-badge ${etat[1]}`}>{etat[0]}</span>;
             })()}
           >
@@ -531,7 +546,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
               <span className="radx-lab">Où se pose le radiateur ?</span>
               <div className="radx-quatre">
                 {SUPPORTS.map(([id, l]) => (
-                  <button key={id} type="button" aria-pressed={support === id} className={`${classeBouton(support === id)} radx-petit`} onClick={() => maj({ support: id as SupportRadiateur, fixation: '' })}>{l}</button>
+                  <button key={id} type="button" aria-pressed={support === id} className={`${classeBouton(support === id)} radx-petit`} onClick={() => maj({ support: id as SupportRadiateur, fixation: 'AUCUNE' })}>{l}</button>
                 ))}
               </div>
             </div>
@@ -548,11 +563,13 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                   </button>
                 );
               })}
-              {(genre === 'lamella' || support === 'SOL') && (
-                <button type="button" aria-pressed={r.fixation === 'AUCUNE'} className={`radx-choix ${r.fixation === 'AUCUNE' ? 'radx-choix-on' : ''}`} onClick={() => maj({ fixation: 'AUCUNE' })}>
-                  <span className="radx-choix-titre">Sans fixation (déjà sur place)</span>
-                </button>
-              )}
+              <button type="button" aria-pressed={r.fixation === 'AUCUNE'} className={`radx-choix ${r.fixation === 'AUCUNE' ? 'radx-choix-on' : ''}`} onClick={() => maj({ fixation: 'AUCUNE' })}>
+                <span className="radx-choix-haut">
+                  <span className="radx-choix-titre">Sans fixation</span>
+                  <span className="radx-badge radx-badge-gris">Facultatif</span>
+                </span>
+                <span className="radx-choix-texte">Aucune fixation n’est ajoutée au pack : déjà en place ou prévue à part.</span>
+              </button>
             </div>
           </Carte>
 
@@ -563,7 +580,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
             <div>
               <span className="radx-lab">Commande du radiateur</span>
               <div className="radx-trois">
-                {([['TH', 'Thermostatique'], ['MAN', 'Manuelle'], ['NON', 'Sans robinet']] as [ModeRobinet, string][]).map(([id, l]) => (
+                {([['TH', 'Thermostatique'], ['MAN', 'Manuelle'], ['NON', 'Sans robinetterie']] as [ModeRobinet, string][]).map(([id, l]) => (
                   <button key={id} type="button" aria-pressed={robMode === id} className={classeBouton(robMode === id)} onClick={() => changerModeRob(id)}>{l}</button>
                 ))}
               </div>
@@ -786,24 +803,45 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                 <button type="button" className="radx-btn radx-btn-vert" disabled={!lignesPack.length} onClick={valider}>
                   {enCours ? 'Enregistrer la modification' : `+ Ajouter le pack (${lignesPack.length} réf. • ${nbPieces} pcs)`}
                 </button>
-                {enCours && <button type="button" className="radx-btn radx-btn-gris" onClick={() => { setUi((u) => ({ ...u, manuel: false })); setBrouillon((d) => normaliser({ ...d, id: '', piece: '' }, cat)); }}>Annuler</button>}
+                {enCours && <button type="button" className="radx-btn radx-btn-gris" onClick={() => { setUi((u) => ({ ...u, manuel: false })); setBrouillon((d) => normaliser({ ...d, id: '', piece: '', opts: {}, pack: undefined }, cat)); }}>Annuler</button>}
               </div>
             </div>
             <div className="radx-cartes">
-              {lignesPack.map((l, i) => (
-                <div key={`${l.code}-${i}`} className="radx-ligne">
+              {lignesPack.map((l) => (
+                <div key={l.code} className="radx-ligne">
                   <span className="radx-ligne-vignette">{l.role === 'Radiateur' ? (genre === 'panneau' ? `${k.type}K` : 'Lam') : l.role.slice(0, 3)}</span>
                   <span className="radx-ligne-corps">
                     <span className="radx-ligne-role">{l.role}</span>
                     <span className="radx-ligne-label">{l.label}</span>
                     <span className="radx-ligne-bas">
                       <span className="radx-mono radx-ligne-code">{refProduit(l.code) || l.code}</span>
-                      <span className="radx-mono radx-ligne-qty">× {l.qty}</span>
+                      <span className="radx-ligne-qty">× {l.qty}</span>
+                    </span>
+                    <span className="radx-ligne-actions">
+                      <button type="button" aria-label={`Retirer un exemplaire : ${l.label}`} className="radx-pas radx-pas-mini radx-pas-gris" disabled={l.qty <= 1} onClick={() => setQtyPack(l.code, l.qty - 1)}>−</button>
+                      <button type="button" aria-label={`Ajouter un exemplaire : ${l.label}`} className="radx-pas radx-pas-mini radx-pas-noir" onClick={() => setQtyPack(l.code, l.qty + 1)}>+</button>
+                      <button type="button" className="radx-btn radx-btn-mini radx-btn-danger" onClick={() => setQtyPack(l.code, 0)}>Retirer du pack</button>
                     </span>
                   </span>
                 </div>
               ))}
             </div>
+            {lignesRetirees.length > 0 && (
+              <div className="radx-pack-retires">
+                <span className="radx-lab">Éléments retirés du pack</span>
+                {lignesRetirees.map((l) => (
+                  <div key={l.code} className="radx-ligne radx-ligne-retiree">
+                    <span className="radx-ligne-corps">
+                      <span className="radx-ligne-role">{l.role}</span>
+                      <span className="radx-ligne-label">{l.label}</span>
+                      <span className="radx-mono radx-ligne-code">{refProduit(l.code) || l.code}</span>
+                    </span>
+                    <button type="button" className="radx-btn radx-btn-mini" onClick={() => remettrePack(l.code)}>Remettre</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="radx-discret">Quantités modifiables : elles s’appliquent au pack et à la liste de matériel. Retirer un élément le sort du pack ; « Remettre » rétablit la quantité conseillée.</p>
             <p className="radx-discret">Couleur : {ral === '' ? 'Blanc RAL 9016 (standard)' : coul ? `${coul} (supplément couleur à confirmer)` : 'RAL à préciser'}.</p>
           </section>
 
@@ -825,7 +863,7 @@ export default function RadiateursConfigurator({ cat, liste, onChange, onHome, o
                       </div>
                       <div className="radx-projet-actions">
                         <button type="button" className="radx-btn radx-btn-mini" onClick={() => { setBrouillon(x); setUi((u) => ({ ...u, manuel: true })); }}>Modifier</button>
-                        <button type="button" className="radx-btn radx-btn-mini" onClick={() => { setBrouillon(normaliser({ ...x, id: '', piece: '' }, cat)); setUi((u) => ({ ...u, manuel: true })); }}>Reprendre</button>
+                        <button type="button" className="radx-btn radx-btn-mini" onClick={() => { setBrouillon(normaliser({ ...x, id: '', piece: '', opts: {}, pack: undefined }, cat)); setUi((u) => ({ ...u, manuel: true })); }}>Reprendre</button>
                         <button type="button" className="radx-btn radx-btn-mini radx-btn-danger" onClick={() => onChange(liste.filter((z) => z.id !== e.id), [])}>Retirer</button>
                       </div>
                     </div>
