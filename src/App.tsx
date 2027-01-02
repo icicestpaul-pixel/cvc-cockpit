@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import {
   addManualLine,
@@ -1179,72 +1179,102 @@ export default function App() {
                 </div>
               ))}
 
-              {visible.length === 0 ? (
-                <section className="card">
-                  <p className="hint">
-                    Le pack est vide. Choisis un équipement dans l’accueil ou ajoute une ligne
-                    libre ci-dessous.
-                  </p>
-                </section>
-              ) : (
-                packGroups.map((group) => (
-                  <section className="card pack-group-card" key={group.key}>
-                    <div className="pack-group-title">{group.label}</div>
-                    <ul className="bom-list">
-                      {group.lines.map((line) => {
-                        return (
-                          <BomRow
-                            key={line.key}
-                            line={line}
-                            onQty={(q) =>
-                              setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))
-                            }
-                            onToggle={() =>
-                              setProject((p) => ({ ...p, lines: toggleRemoved(p.lines, line.key) }))
-                            }
-                            onDelete={() =>
-                              setProject((p) => ({ ...p, lines: removeManualLine(p.lines, line.key) }))
-                            }
-                          />
-                        );
-                      })}
-                    </ul>
-                  </section>
-                ))
-              )}
-
-              <section className="card">
-                <h2>Addition de tous les équipements</h2>
-                <p className="hint">
-                  {activeCount} ligne(s) retenue(s), {totalUnits} unité(s) au total.
-                </p>
-                <div className="bom-totals">
-                  <div className="bom-total-row">
-                    <span>Total catalogue HT</span>
-                    <strong>{formatEuro(priced.totalList)}</strong>
+              <div className="listing-grid">
+                <section className="card listing-lines">
+                  <div className="listing-cols listing-cols-head">
+                    <span>Produit</span>
+                    <span>Référence</span>
+                    <span>Quantité</span>
+                    <span></span>
                   </div>
-                  <div className="bom-total-row">
-                    <span>Remise</span>
-                    <span>{priced.discount} %</span>
-                  </div>
-                  <div className="bom-total-row bom-total-net">
-                    <span>Total net HT</span>
-                    <strong>{formatEuro(priced.totalNet)}</strong>
-                  </div>
-                  {priced.missing > 0 && (
-                    <div className="bom-missing">
-                      {priced.missing} ligne(s) non chiffrée(s) : prix à demander
-                    </div>
+                  {visible.length === 0 ? (
+                    <p className="hint listing-empty">
+                      La liste est vide. Choisis un équipement dans l’accueil ou ajoute une ligne
+                      libre.
+                    </p>
+                  ) : (
+                    packGroups.map((group) => (
+                      <Fragment key={group.key}>
+                        <div className="listing-group">{group.label}</div>
+                        <ul className="bom-list">
+                          {group.lines.map((line) => (
+                            <BomRow
+                              key={line.key}
+                              line={line}
+                              onQty={(q) =>
+                                setProject((p) => ({ ...p, lines: setQty(p.lines, line.key, q) }))
+                              }
+                              onToggle={() =>
+                                setProject((p) => ({
+                                  ...p,
+                                  lines: toggleRemoved(p.lines, line.key),
+                                }))
+                              }
+                              onDelete={() =>
+                                setProject((p) => ({
+                                  ...p,
+                                  lines: removeManualLine(p.lines, line.key),
+                                }))
+                              }
+                            />
+                          ))}
+                        </ul>
+                      </Fragment>
+                    ))
                   )}
-                  <p className="bom-mention">Hors éco-participation et écocontribution PMCB</p>
-                </div>
-              </section>
+                </section>
 
-              <section className="card">
-                <ManualAdd
-                  onAdd={(input) => setProject((p) => ({ ...p, lines: addManualLine(p.lines, input) }))}
-                />
-              </section>
+                <aside className="listing-aside">
+                  <section className="card">
+                    <h2>Total du projet</h2>
+                    <div className="bom-totals">
+                      <div className="bom-total-row">
+                        <span>Total catalogue HT</span>
+                        <strong>{formatEuro(priced.totalList)}</strong>
+                      </div>
+                      <div className="bom-total-row">
+                        <label htmlFor="listing-remise">Remise</label>
+                        <span className="bom-discount">
+                          <input
+                            id="listing-remise"
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={0.5}
+                            value={project.discountPct}
+                            onChange={(e) => {
+                              const v = Number(e.target.value);
+                              setProject((p) => ({
+                                ...p,
+                                discountPct: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0,
+                              }));
+                            }}
+                          />
+                          <span>%</span>
+                        </span>
+                      </div>
+                      <div className="bom-total-row bom-total-net">
+                        <span>Total net HT</span>
+                        <strong>{formatEuro(priced.totalNet)}</strong>
+                      </div>
+                      {priced.missing > 0 && (
+                        <div className="bom-missing">
+                          {priced.missing} ligne(s) non chiffrée(s) : prix à demander
+                        </div>
+                      )}
+                      <p className="bom-mention">Hors éco-participation et écocontribution PMCB</p>
+                    </div>
+                  </section>
+
+                  <section className="card">
+                    <ManualAdd
+                      onAdd={(input) =>
+                        setProject((p) => ({ ...p, lines: addManualLine(p.lines, input) }))
+                      }
+                    />
+                  </section>
+                </aside>
+              </div>
             </div>
           ) : (
             <HomeMenu
@@ -1277,13 +1307,12 @@ function BomRow({
   onToggle: () => void;
   onDelete: () => void;
 }) {
-  const origin =
-    'manual' in line.origin
-      ? 'Ajout manuel'
-      : `${line.origin.moduleLabel} • ${line.origin.configLabel}`;
+  const details = [line.characteristics, line.manufacturer, line.note]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .join(' • ');
 
   return (
-    <li className={`bom-row ${line.removed ? 'bom-removed' : ''}`}>
+    <li className={`bom-row listing-cols ${line.removed ? 'bom-removed' : ''}`}>
       <div className="bom-main">
         <div className="bom-title">
           <strong>{line.designation}</strong>
@@ -1295,43 +1324,50 @@ function BomRow({
           {line.touched && <span className="badge badge-edit">quantité modifiée</span>}
           {line.obsolete && <span className="badge badge-warn">n’est plus générée</span>}
         </div>
-        {line.characteristics && <div className="bom-sub">{line.characteristics}</div>}
-        <div className="bom-meta">
-          <span className="mono">Réf. {line.reference || '—'}</span>
-          <span>{line.manufacturer}</span>
-          <span>{origin}</span>
-        </div>
-        {line.source && (
-          <div className="bom-source">
-            Source : {line.source.doc}
-            {line.source.ref ? ` — ${line.source.ref}` : ''}
-          </div>
-        )}
-        {line.note && <div className="bom-note">{line.note}</div>}
+        {details && <div className="bom-sub">{details}</div>}
       </div>
 
-      <div className="bom-side">
-        <div className="qty">
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={line.qty}
-            onChange={(e) => onQty(Number(e.target.value))}
-            aria-label={`Quantité ${line.designation}`}
-          />
-          <span>{line.unit}</span>
-        </div>
-        {line.manual ? (
-          <button type="button" className="link-btn" onClick={onDelete}>
-            Supprimer
-          </button>
-        ) : (
-          <button type="button" className="link-btn" onClick={onToggle}>
-            {line.removed ? 'Rétablir' : 'Retirer'}
-          </button>
-        )}
+      <span className={`bom-ref mono ${line.reference ? '' : 'bom-ref-vide'}`}>
+        {line.reference || '—'}
+      </span>
+
+      <div className="bom-qty">
+        <button
+          type="button"
+          className="bom-pas"
+          aria-label={`Diminuer la quantité de ${line.designation}`}
+          disabled={line.qty <= 0}
+          onClick={() => onQty(line.qty - 1)}
+        >
+          −
+        </button>
+        <input
+          type="number"
+          min={0}
+          step={1}
+          value={line.qty}
+          onChange={(e) => onQty(Number(e.target.value))}
+          aria-label={`Quantité ${line.designation}`}
+        />
+        <button
+          type="button"
+          className="bom-pas"
+          aria-label={`Augmenter la quantité de ${line.designation}`}
+          onClick={() => onQty(line.qty + 1)}
+        >
+          +
+        </button>
       </div>
+
+      {line.manual ? (
+        <button type="button" className="bom-action" onClick={onDelete}>
+          Supprimer
+        </button>
+      ) : (
+        <button type="button" className="bom-action" onClick={onToggle}>
+          {line.removed ? 'Rétablir' : 'Retirer'}
+        </button>
+      )}
     </li>
   );
 }
