@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { BomLine } from '../../core/types';
-import { ROBINETTERIE, normaliser, packRadiateur, type CatalogueRadiateurs, type ChoixRadiateur } from './regles';
+import { ROBINETTERIE, coefPuissance, fabricantDe, normaliser, packRadiateur, type CatalogueRadiateurs, type ChoixRadiateur } from './regles';
 
 export type DemandePrix = { entreprise: string; fournisseur: string; contact: string; avant: string; lieu: string; message: string; sans: string[] };
 export const DEMANDE_VIDE: DemandePrix = { entreprise: '', fournisseur: '', contact: '', avant: '', lieu: '', message: '', sans: [] };
@@ -99,14 +99,15 @@ export async function telechargerDemande(
     didParseCell: (c) => { if (c.section === 'head' && c.column.index > 2) c.cell.styles.halign = 'right'; },
   });
   y = finTable() + 10;
-  if (cat && radiateurs.length > 0 && !dp.sans.includes('Finimetal')) {
+  const retenus = cat ? radiateurs.filter((e) => { const m = cat.tailles.get(normaliser(e, cat).code)?.m; return !m || !dp.sans.includes(fabricantDe(m)); }) : [];
+  if (cat && retenus.length > 0) {
     if (y > 240) { doc.addPage(); y = 22; }
     doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(...navy).text('Répartition des radiateurs par pièce', 15, y);
     const retirees = new Set(lignes.filter((l) => l.removed).map((l) => l.productId));
     // Le pack tel que l'utilisateur l'a modifié : quantités saisies et lignes retirées (quantité 0).
     const rolesRob = new Set(['tete', 'corps', 'retour', 'kit', 'kit+', 'module']);
     const body: string[][] = [];
-    for (const e of radiateurs) {
+    for (const e of retenus) {
       const r = normaliser(e, cat);
       const t = cat.tailles.get(r.code);
       const pack = packRadiateur(r, cat).filter((k) => !retirees.has(k.code));
@@ -120,7 +121,7 @@ export async function telechargerDemande(
         });
       body.push([
         r.piece || '-', `${t?.k.ref ?? ''} (${cat.produits.get(r.code)?.designation ?? ''})`,
-        String(qteRad), t?.k.p75 ? (t.k.p75 * qteRad).toLocaleString('fr-FR') : '-',
+        String(qteRad), t?.k.p75 ? Math.round(t.k.p75 * coefPuissance(r, t.m) * qteRad).toLocaleString('fr-FR') : '-',
         rob.filter(Boolean).join(' + ') || '-',
       ].map(txt));
     }

@@ -1,4 +1,4 @@
-/* Configurateur Radiateurs Finimetal — schéma et visuel COSMAC (orange Finimetal, cartes blanches, panneau 3D sombre). */
+/* Configurateur Radiateurs (Finimetal, Brugman) — schéma et visuel COSMAC (orange Finimetal, cartes blanches, panneau 3D sombre). */
 .radx {
   --rx-orange: #c2410c;
   --rx-orange-vif: #ea580c;
@@ -81,7 +81,7 @@
   color: #1e293b; font-size: 12px; font-weight: 800; transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 .radx-pill:hover { background: #fff7ed; }
-.radx-pill-on { background: var(--rx-orange); border-color: var(--rx-orange); color: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
+.radx-pill-on, .radx-pill-on:hover { background: var(--rx-orange); border-color: var(--rx-orange); color: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
 .radx-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .radx-large { padding: 9px 8px; border-radius: 12px; }
 .radx-petit { padding: 8px 4px; font-size: 11px; border-radius: 12px; }
@@ -269,4 +269,33 @@
   .radx-quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .radx-trois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .radx-gammes { grid-template-columns: 1fr; }
+}
+
+/* Choix de la marque, puis collections et modèles Brugman */
+.radx-choix-entete { flex: 1; min-width: 200px; }
+.radx-choix-entete h2 { margin: 0 0 2px; font-size: 17px; font-weight: 900; color: var(--rx-texte); }
+.radx-choix-entete p { margin: 0; }
+.radx-fabricants { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.radx-fabricant {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; padding: 18px;
+  background: #fff; border: 2px solid var(--rx-ligne); border-radius: 16px; color: var(--rx-texte);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); transition: border-color 0.15s, box-shadow 0.15s;
+}
+.radx-fabricant:hover, .radx-fabricant:focus-visible { border-color: var(--rx-orange-vif); box-shadow: 0 10px 22px -12px rgba(194, 65, 12, 0.4); }
+.radx-fabricant:disabled { opacity: 0.55; cursor: not-allowed; }
+.radx-fabricant-logo { display: flex; align-items: center; justify-content: center; width: 100%; height: 96px; border-radius: 12px; background: #f8fafc; border: 1px solid var(--rx-ligne); }
+.radx-fabricant-logo .marque-logo { height: 58px; padding: 0; border: 0; background: transparent; }
+.radx-fabricant-logo .marque-logo img { max-width: 220px; }
+.radx-fabricant-nom { font-size: 18px; font-weight: 900; }
+.radx-fabricant-texte { font-size: 13px; line-height: 1.45; color: #475569; }
+.radx-fabricant-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--rx-ligne); font-size: 13px; font-weight: 800; color: #c2410c; }
+.radx-marque-logo.marque-logo { height: 30px; padding: 2px 6px; }
+.radx-marque-logo.marque-logo img { max-width: 120px; }
+.radx-gammes-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.radx-modeles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+.radx-modeles .radx-lab { margin-right: 4px; }
+.radx-pill-logo { display: inline-flex; align-items: center; gap: 6px; }
+.radx-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .radx-gammes-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

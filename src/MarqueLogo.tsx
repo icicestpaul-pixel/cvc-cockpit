@@ -3,6 +3,7 @@ import { useState } from 'react';
 /** Fichiers des logos officiels rangés dans public/marques/. */
 const LOGOS = [
   'atlantic.svg',
+  'brugman.svg',
   'codital.svg',
   'comap.svg',
   'danfoss.svg',
