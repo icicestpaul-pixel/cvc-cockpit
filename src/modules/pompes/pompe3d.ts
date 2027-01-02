@@ -174,6 +174,10 @@ function raccords(a: Atelier, hyd: THREE.Object3D, p: Pompe, rp: number, corps: 
       a.tour(cb, [[rp * 0.86, -ep / 2], [R - 0.03, -ep / 2], [R, -ep / 2 + 0.03], [R, ep / 2 - 0.03], [R - 0.03, ep / 2], [rp * 0.86, ep / 2], [rp * 0.86, -ep / 2]], mt);
       const cone = sens;
       a.tour(cb, [[rp * 1.35, cone * ep * 0.5], [rp * 1.12, cone * 0.38], [rp * 1.0, cone * 0.48], [rp * 1.0, cone * 1.25], [rp * 0.86, cone * 1.25]], mt);
+      // Alésages sombres : la bride éclatée montre bien son passage d'eau.
+      const alesage = a.mat(0x0b0d10, 'caoutchouc');
+      a.tour(cb, [[rp * 0.85, -cone * ep * 0.49], [rp * 0.85, cone * 1.24]], alesage);
+      a.tour(fixe, [[rp * 0.85, cone * ep * 0.495], [rp * 0.85, -cone * 0.5], [0, -cone * 0.5]], alesage);
       const b = sousPiece(i === 1 ? 'Boulons' : null, 1.75, 0.15, 0.24, [pcd / 200, 0, 0]);
       a.couronne(b, n, pcd / 200, 0.115, 0.1, 0, boulon, Math.PI / n);
       a.couronne(b, n, pcd / 200, 0.06, 0.2, sens * 0.1, boulon, Math.PI / n);
