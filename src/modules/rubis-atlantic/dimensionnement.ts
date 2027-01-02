@@ -167,6 +167,10 @@ export function choisirRubis(catalog: Catalog, type: RubisType, t: RubisTemperat
   return null;
 }
 
+/** L'ordre des ballons n'est pas garanti par la base : Corhydro à bride, jaquette souple, par défaut. */
+export const ballonParDefaut = (catalog: Catalog): BallonVariant | undefined =>
+  catalog.ballons.find((b) => b.code === 'ballon-corhydro-500-bride-souple') ?? catalog.ballons[0];
+
 export type Dimensionnement = {
   /** Ce qu'il manque pour calculer, ou null. */
   manque: string | null;
@@ -264,14 +268,14 @@ export function dimensionner(a: Entree, catalog: Catalog, boilerKw: number | nul
     out.retenu = couple(null, 0, a.volumeExistant, exigenceLogements(a, a.volumeExistant));
     out.couples = [out.retenu];
   } else {
-    const pref = actuel?.attributes ?? catalog.ballons[0]?.attributes;
+    const pref = (actuel ?? ballonParDefaut(catalog))?.attributes;
     const taille = catalog.ballons
       .filter(
         (x) =>
           x.attributes.gamme === pref?.gamme &&
           x.attributes.ouverture === pref.ouverture &&
           x.attributes.jaquette === pref.jaquette &&
-          !/\bTB\b/.test(x.designation), // taille basse : seulement si on la choisit
+          !x.code.includes('-tb-'), // taille basse : seulement si on la choisit
       )
       .sort((x, y) => x.attributes.litres - y.attributes.litres);
     for (let q = 1; q <= 4 && out.couples.length === 0; q++) {

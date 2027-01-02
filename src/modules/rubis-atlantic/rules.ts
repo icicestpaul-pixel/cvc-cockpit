@@ -1,7 +1,7 @@
 import type { GeneratedLine } from '../../core/types';
 import type { Catalog } from '../chaudieres-atlantic/catalogDb';
 import type { BoilerAnswers } from '../chaudieres-atlantic/rules';
-import { BESOIN_VIDE, dimensionner, normalizeBesoin, rubisSuffisant, type Besoin } from './dimensionnement';
+import { ballonParDefaut, BESOIN_VIDE, dimensionner, normalizeBesoin, rubisSuffisant, type Besoin } from './dimensionnement';
 import type { RubisAttributes, RubisVariant } from './types';
 
 export type RubisType = 'i' | 'si';
@@ -127,7 +127,7 @@ export function normalizeRubisAnswers(
     }
     if (next.type === 'si' && next.ballonFourni) {
       if (!next.ballonCode || !catalog.ballons.some((b) => b.code === next.ballonCode)) {
-        next.ballonCode = catalog.ballons[0]?.code ?? null;
+        next.ballonCode = ballonParDefaut(catalog)?.code ?? null;
       }
     }
     if (next.type === 'i') {
