@@ -154,12 +154,13 @@ input {
 
 .listing-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 170px 128px 94px;
-  gap: 12px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 230px) 124px 92px;
+  column-gap: 16px;
+  align-items: start;
 }
 
 .listing-cols-head {
+  align-items: end;
   padding: 10px 18px;
   background: #f8fafc;
   border-bottom: 1px solid var(--line);
@@ -187,7 +188,11 @@ input {
 }
 
 .listing-lines .bom-row {
-  padding: 11px 18px;
+  display: grid;
+  gap: 0 16px;
+  align-items: start;
+  justify-content: normal;
+  padding: 10px 18px;
   border-bottom: 1px solid var(--line);
   background: #fff;
 }
@@ -208,25 +213,33 @@ input {
   gap: 2px;
 }
 
+.listing-lines .bom-title {
+  min-height: 26px;
+}
+
 .listing-lines .bom-sub {
   font-size: 0.72rem;
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .bom-ref {
-  justify-self: start;
-  display: inline-block;
-  font-size: 0.74rem;
+  justify-self: stretch;
+  display: block;
+  margin-top: 1px;
+  font-size: 0.73rem;
   font-weight: 800;
+  line-height: 1.3;
   color: var(--navy-2);
   background: #eff6ff;
   border: 1px solid #dbeafe;
   border-radius: 7px;
   padding: 3px 8px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
 }
 
 .bom-ref-vide {
@@ -238,7 +251,9 @@ input {
 .bom-qty {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  margin-top: -1px;
+  justify-self: start;
 }
 
 .bom-pas {
@@ -277,6 +292,9 @@ input {
 
 .bom-action {
   justify-self: end;
+  margin-top: 1px;
+  width: 92px;
+  text-align: center;
   border: 1px solid var(--line);
   background: #fff;
   color: #b91c1c;
@@ -364,35 +382,68 @@ input {
   color: var(--navy-2);
 }
 
+@media (max-width: 900px) {
+  .listing-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 190px) 116px 84px;
+    column-gap: 12px;
+  }
+
+  .listing-lines .bom-row {
+    gap: 0 12px;
+  }
+
+  .bom-action {
+    width: 84px;
+  }
+}
+
 @media (max-width: 760px) {
   .listing-cols {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 10px;
+    align-items: center;
   }
 
   .listing-cols-head {
     display: none;
   }
 
+  .listing-lines .bom-row {
+    gap: 8px 10px;
+    align-items: center;
+    padding: 12px 14px;
+  }
+
+  .listing-group {
+    padding: 8px 14px;
+  }
+
   .listing-lines .bom-main {
     grid-column: 1 / -1;
+  }
+
+  .listing-lines .bom-title {
+    min-height: 0;
   }
 
   .bom-ref {
     grid-column: 1;
     grid-row: 2;
+    margin-top: 0;
   }
 
   .bom-qty {
     grid-column: 2;
     grid-row: 2;
     justify-self: end;
+    margin-top: 0;
   }
 
   .bom-action {
     grid-column: 1 / -1;
     grid-row: 3;
     justify-self: start;
+    margin-top: 0;
   }
 }
 
