@@ -502,8 +502,22 @@ export function alertesVannes(liste: ChoixVanne[]): string[] {
   return [...new Set(out)];
 }
 
-/** Brides, joints ACS rose et boulons : repris par le module circulateurs. */
+/** Brides, joints ACS rose et boulons : repris par les modules circulateurs et régulation. */
 export { pBride, pBoulon, pJoint };
+
+/** Tirants et écrous d'une vanne papillon à oreilles de centrage (jamais de joint). */
+export function fixationPapillon(bride: BrideType, dn: number, pn: Pn): { tirant: Product; ecrou?: Product; nb: number } | undefined {
+  const regle = WAFER_TIE_RODS[dn]?.[pn];
+  if (!regle) return undefined;
+  const nb = dn === 65 ? trousBride(bride, dn, pn) : regle.qty;
+  return { tirant: pTirant(regle.cosmac, dimTirant(regle.ref), regle.ref), ecrou: pEcrou(regle.m), nb };
+}
+
+/** Vis d'une vanne papillon à oreilles taraudées : nombre par côté (jamais de joint). */
+export function visPapillon(bride: BrideType, dn: number, pn: Pn): { produit: Product; nb: number } | undefined {
+  const vis = pVisLug(dn, pn);
+  return vis && { produit: vis.produit, nb: trousBride(bride, dn, pn) };
+}
 
 // ---------- Vue 3D ----------
 

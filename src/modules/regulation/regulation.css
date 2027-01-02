@@ -1,0 +1,71 @@
+/* Régulation : reprend les classes pmp-* du module circulateurs, avec sa propre couleur. */
+.reg.pmp { --p: #1d4f91; --p2: #2f6fc4; --pl: #eef5ff; }
+.reg .pmp-categories { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.reg .pmp-categories .on span { color: #d5e5fb; }
+.reg .pmp-btn:hover { background: #163f76; }
+.reg .pmp-etat-ok { color: #163f76; }
+.reg .pmp-message { color: #1d4f91; }
+.reg-3d { height: 540px; }
+.reg-3d .pmp-balise-flux { font-variant-numeric: tabular-nums; }
+.reg-ouverture { pointer-events: auto; display: flex; align-items: center; gap: 12px; flex: 0 1 320px; min-width: 0; padding: 8px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.92); color: #0f172a; font-size: 13px; font-weight: 600; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16); }
+.reg-ouverture span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reg-ouverture input { flex: 1 1 90px; min-width: 60px; height: 22px; accent-color: #d9572f; }
+
+.reg-solutions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.reg-solutions button { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 11px; align-items: center; text-align: left; padding: 8px; border: 1px solid var(--l); border-radius: 14px; background: #fff; color: var(--t); }
+.reg-solutions button:hover { border-color: #a7b4c4; }
+.reg-solutions .on, .reg-solutions .on:hover { border-color: var(--p2); box-shadow: 0 0 0 1px var(--p2); background: var(--pl); }
+.reg-solutions .pmp-vignette { grid-row: 1 / 5; align-self: start; }
+.reg-solutions b { font-size: 14px; overflow-wrap: anywhere; line-height: 1.2; }
+.reg-solutions span:not(.pmp-vignette) { font-size: 12.5px; color: var(--d); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.reg-solutions em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--p); }
+.reg-solutions em.reg-gare { color: #92400e; }
+.reg-jauges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 16px 16px; margin: 0; }
+.reg-jauges div { padding: 9px 11px; border-radius: 12px; background: #f4f7fa; }
+.reg-jauges dt { font-size: 12px; color: var(--d); font-weight: 600; }
+.reg-jauges dd { margin: 2px 0 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.reg-jauges dd small { font-size: 12px; font-weight: 600; color: var(--d); }
+.reg-prefs { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.reg-servos { max-height: 330px; }
+.reg-motif { color: #92400e; }
+
+/* Contrôle de la chaufferie, utilisé aussi sur la page des chaudières. */
+.chf { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; color: #0f172a; }
+.chf :is(h3, p, ul) { margin: 0; padding: 0; }
+.chf ul { list-style: none; }
+.chf-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.chf h3 { font-size: 16px; letter-spacing: -0.01em; }
+.chf-compte { padding: 4px 10px; border-radius: 8px; background: #fff1e6; color: #8a3c0b; font-size: 12.5px; font-weight: 700; }
+.chf-bon { background: #e3f6ea; color: #14603a; }
+.chf-reseaux { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 6px; }
+.chf-reseaux li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; }
+.chf-reseaux b { flex: 1 1 90px; }
+.chf-reseaux span { padding: 3px 8px; border-radius: 7px; border: 1px dashed #b6c1cf; color: #5b687c; font-size: 12px; font-weight: 600; }
+.chf-reseaux .oui { border: 1px solid #bfe3cd; background: #e9f8ef; color: #14603a; }
+.chf-points { display: flex; flex-direction: column; }
+.chf-points li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 0; border-top: 1px solid #eef2f6; }
+.chf-points li > div:first-child { flex: 1 1 320px; min-width: 0; }
+.chf-points b { font-size: 14px; }
+.chf-action b { color: #8a3c0b; }
+.chf-ok b { color: #14603a; }
+.chf-points p { margin-top: 2px; font-size: 13px; line-height: 1.45; color: #55637a; overflow-wrap: anywhere; }
+.chf-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.chf .btn { min-height: 38px; white-space: normal; }
+.chf .chf-btn { background: #1d4f91; border-color: #1d4f91; color: #fff; font-weight: 700; }
+.chf .chf-btn:hover { background: #163f76; }
+.chf-compact { border-radius: 16px; padding: 12px 14px; max-height: 210px; overflow-y: auto; flex: none; }
+.chf-compact .chf-points li > div:first-child { flex-basis: 220px; }
+.reg-install { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 721px) { .reg-install .inst-vue:not(.inst-plein) .inst-cadre { height: 620px; } }
+.reg-install .inst { position: static; max-height: none; }
+
+@media (max-width: 1180px) { .reg .pmp-categories { display: flex; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; } .reg .pmp-categories button { flex: 0 0 auto; } }
+@media (max-width: 720px) {
+  .reg-3d { height: 470px; }
+  .reg-solutions { grid-template-columns: minmax(0, 1fr); }
+  .reg-3d .pmp-3d-bas { gap: 6px; }
+  .reg-ouverture { flex: 1 1 100%; }
+  .reg-jauges dd { font-size: 15px; }
+  .reg-jauges { gap: 6px; }
+  .reg-jauges div { padding: 8px; }
+}

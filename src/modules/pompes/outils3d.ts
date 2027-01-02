@@ -60,8 +60,13 @@ function texBrosse(): THREE.CanvasTexture {
 // ---------- Atelier : matières, pièces, écrans ----------
 
 export type Piece = { g: THREE.Group; base: THREE.Vector3; dir: THREE.Vector3; retard: number };
-export type Etiquette = { ancre: THREE.Object3D; texte: string; mode: 'eclate' | 'flux' };
-export type Trajet = { courbe: THREE.Curve<THREE.Vector3>; rayon: (t: number) => number; parent: THREE.Object3D; tete: number };
+/** Températures affichées sur les modèles de vannes. */
+export type Temperatures = { chaud: number; retour: number };
+/** `maj` : texte recalculé selon l'ouverture de la vanne (0 à 1). */
+export type Etiquette = { ancre: THREE.Object3D; texte: string; mode: 'eclate' | 'flux'; maj?: (ouverture: number, t: Temperatures) => string };
+export type Trajet = { courbe: THREE.Curve<THREE.Vector3>; rayon: (t: number) => number; parent: THREE.Object3D; tete: number;
+  /** Part du débit (0 à 1) selon l'ouverture, et couleur de l'eau le long du trajet. */
+  part?: (ouverture: number) => number; couleur?: (t: number, ouverture: number, c: THREE.Color) => void };
 type Finition = 'peinture' | 'fonte' | 'metal' | 'inox' | 'plastique' | 'caoutchouc' | 'laiton' | 'cuivre';
 
 const FINITIONS: Record<Finition, { m: number; r: number; cc?: number; bump?: 'fonte' | 'brosse'; k?: number }> = {
@@ -92,6 +97,8 @@ export class Atelier {
   /** Animation propre au modèle (fosse, flotteur) : rend true quand la pompe tourne. */
   cycle?: (t: number) => boolean;
   nbTetes = 1;
+  /** Position des organes mobiles pour une ouverture de 0 à 1 (vannes). */
+  ouvrir?: (ouverture: number) => void;
   private cache = new Map<string, THREE.MeshPhysicalMaterial>();
 
   mat(couleur: number, f: Finition = 'peinture', coque = true): THREE.MeshPhysicalMaterial {
@@ -117,11 +124,11 @@ export class Atelier {
     return g;
   }
 
-  etiquette(parent: THREE.Object3D, texte: string, mode: 'eclate' | 'flux', pos: V3): void {
+  etiquette(parent: THREE.Object3D, texte: string, mode: 'eclate' | 'flux', pos: V3, maj?: Etiquette['maj']): void {
     const ancre = new THREE.Object3D();
     ancre.position.set(...pos);
     parent.add(ancre);
-    this.etiquettes.push({ ancre, texte, mode });
+    this.etiquettes.push({ ancre, texte, mode, maj });
   }
 
   mesh(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, pos: V3 = [0, 0, 0], rot: V3 = [0, 0, 0]): THREE.Mesh {
@@ -184,12 +191,13 @@ export class Atelier {
   }
 
   /** Volume d'eau le long d'une courbe, visible seulement en vue écoulement. */
-  eau(parent: THREE.Object3D, c: THREE.Curve<THREE.Vector3>, r: (t: number) => number, seg = 60): void {
-    const m = new THREE.MeshBasicMaterial({ color: 0x38a8ff, transparent: true, opacity: 0, depthWrite: false });
+  eau(parent: THREE.Object3D, c: THREE.Curve<THREE.Vector3>, r: (t: number) => number, seg = 60, couleur = 0x38a8ff): THREE.MeshBasicMaterial {
+    const m = new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0, depthWrite: false });
     const o = new THREE.Mesh(tubeVariable(c, r, seg, 16), m);
     o.renderOrder = 2;
     parent.add(o);
     this.eaux.push(m);
+    return m;
   }
 
   /** Étiquette imprimée (marque, plaque signalétique). */

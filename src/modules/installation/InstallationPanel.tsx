@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BomLine } from '../../core/types';
 import type { InfoScene, LigneScene, ReglagesScene, VueInstallation, VueScene } from './installation3d';
 import './installation.css';
@@ -13,6 +13,8 @@ type Props = {
   onToggle: (key: string) => void;
   onDelete: (key: string) => void;
   onListing: () => void;
+  /** Contrôle des réseaux de la chaufferie, entre la vue et le pack. */
+  controle?: ReactNode;
 };
 
 const LEGENDE: [string, string][] = [
@@ -39,6 +41,7 @@ const pourScene = (l: BomLine): LigneScene => ({
   removed: l.removed,
   obsolete: Boolean(l.obsolete),
   manual: l.manual,
+  module: 'moduleId' in l.origin && ['regulation', 'pompes'].includes(l.origin.moduleId) ? l.origin.moduleId : undefined,
 });
 
 /** Vue 3D de l'installation et pack complet, à côté des configurateurs chaudières et Rubis Evo. */
@@ -50,6 +53,7 @@ export default function InstallationPanel({
   onToggle,
   onDelete,
   onListing,
+  controle,
 }: Props): JSX.Element {
   const hote = useRef<HTMLDivElement>(null);
   const liste = useRef<HTMLDivElement>(null);
@@ -183,6 +187,8 @@ export default function InstallationPanel({
           </span>
         </p>
       </section>
+
+      {controle}
 
       <section className="card inst-pack">
         <div className="inst-pack-tete">
