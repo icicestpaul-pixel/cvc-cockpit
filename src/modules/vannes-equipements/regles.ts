@@ -1,4 +1,6 @@
 import type { GeneratedLine, Product } from '../../core/types';
+import type { Etiquette3D } from './Vanne3D';
+import type { Params3D } from './vanne3d';
 import {
   BRIDES_LABELS,
   EQUIPEMENTS,
@@ -14,6 +16,7 @@ import {
   rinçagePourDn,
   trousParBride,
   type BoulonZingue,
+  type BrideItem,
   type BrideType,
   type Equipement,
   type Pn,
@@ -54,7 +57,9 @@ export const VANNE_VIDE: ChoixVanne = {
 export const equipementDe = (id: string): Equipement | undefined => EQUIPEMENTS.find((e) => e.id === id);
 
 /** Le PN ne se choisit qu'à partir du DN200 ; en dessous on retient le perçage PN10. */
-export const pnEffectif = (dn: number, pn: Pn): Pn => (dn >= 200 ? pn : 'PN10');
+export const pnEffectif = (dn: number, pn: Pn, fixe?: Pn): Pn => (dn >= 200 ? (fixe ?? pn) : 'PN10');
+
+const libellePn = (dn: number, pn: Pn): string => (dn >= 200 ? pn : 'PN10/16');
 
 const CLE_COMPLETER = 'À compléter';
 
@@ -108,14 +113,14 @@ function produit(
 }
 
 const idEquipement = (equipementId: string, dn: number): string => `van:${equipementId}:${dn}`;
-const idBride = (bride: BrideType, dn: number): string => `van-bride:${bride}:${dn}`;
+const idBride = (bride: BrideType, dn: number, pn: Pn): string => `van-bride:${bride}:${dn}${dn >= 200 && pn === 'PN10' ? ':PN10' : ''}`;
 const idJoint = (dn: number): string => `van-joint-acs:${dn}`;
 const idJointACloturer = (dn: number): string => `van-joint-acs-completer:${dn}`;
 const idTirant = (cosmac: string, dim: string): string => `van-tirant:${cosmac}:${dim}`;
 const idEcrou = (m: number): string => `van-ecrou:${m}`;
 const idTige = (m: number, cosmac: string): string => `van-tige:${m}:${cosmac}`;
-const idVisLug = (dn: number, pn: Pn): string => `van-vis-lug:${dn}:${pn}`;
-const idBoulon = (dn: number, pn: Pn): string => `van-boulon:${dn}:${pn}`;
+const idVisLug = (b: BoulonZingue): string => `van-vis-lug:${b.cosmac || b.dim}`;
+const idBoulon = (cosmac: string): string => `van-boulon:${cosmac}`;
 const idRincage = (cosmac: string): string => `van-rincage:${cosmac}`;
 
 /** Produit d'un équipement et d'un diamètre. */
@@ -125,11 +130,12 @@ export function produitEquipement(eq: Equipement, dn: number): Product | undefin
   return memo(idEquipement(eq.id, dn), (id) => {
     const p = produit(
       id,
-      `${eq.nom} — DN ${dn}`,
+      `${eq.nom} — DN ${dn}${v.cosmac ? '' : ` (réf. fournisseur ${v.ref})`}`,
       v.cosmac || CLE_COMPLETER,
       eq.marque,
-      `${eq.caracteristiques}${v.ref ? ` • Réf. fournisseur ${v.ref}` : ''}${v.cosmac ? '' : ' • Code Cosmac à compléter'}`,
-      'Catalogue COSMAC',
+      `${eq.caracteristiques}${v.detail ? ` • ${v.detail}` : ''}${v.ref ? ` • Réf. fournisseur ${v.ref}` : ''}${v.cosmac ? '' : ' • Code Cosmac à compléter'}`,
+      'Catalogue Chauffage Collectif 2026-2027',
+      eq.page,
     );
     // Code issu d'un ancien catalogue Cosmac : ligne marquée « à confirmer ».
     if (eq.source) {
@@ -141,12 +147,26 @@ export function produitEquipement(eq: Equipement, dn: number): Product | undefin
   });
 }
 
-function pBride(bride: BrideType, dn: number): Product | undefined {
+/** Bride du catalogue pour un type, un DN et un perçage. */
+export function brideItem(type: BrideType, dn: number, pn: Pn): BrideItem | undefined {
+  const fam = FLANGES_CATALOG[type];
+  return dn >= 200 && pn === 'PN10' ? fam.itemsPn10?.[dn] : fam.items[dn];
+}
+
+function pBride(bride: BrideType, dn: number, pn: Pn): Product {
   const fam = FLANGES_CATALOG[bride];
-  const item = fam.items[dn];
-  if (!item) return undefined;
-  return memo(idBride(bride, dn), (id) =>
-    produit(id, `${fam.label} — DN ${dn}`, item.cosmac, fam.marque, `Réf. ${item.ref} • PN ${item.pn}`, 'Catalogue COSMAC', 'p. 324'),
+  const item = brideItem(bride, dn, pn);
+  const perce = dn >= 200 ? ` ${pn}` : '';
+  return memo(idBride(bride, dn, pn), (id) =>
+    produit(
+      id,
+      `${fam.label} — DN ${dn}${perce}`,
+      item?.cosmac || CLE_COMPLETER,
+      fam.marque,
+      item ? `Réf. ${item.ref} • PN ${item.pn}` : `Bride ${pn} DN ${dn} absente du catalogue`,
+      'Catalogue Chauffage Collectif 2026-2027',
+      'p. 324',
+    ),
   );
 }
 
@@ -154,17 +174,17 @@ function pJoint(dn: number): Product {
   const j = JOINTS_ACS_ROSE[dn];
   if (!j) {
     return memo(idJointACloturer(dn), (id) =>
-      produit(id, `Joint fibre ACS rose 2 mm DN${dn} (code Cosmac à compléter)`, CLE_COMPLETER, 'Nord Picardie Joints', `Joint fibre ACS rose 2 mm DN${dn}`, 'Catalogue COSMAC'),
+      produit(id, `Joint fibre ACS rose 2 mm DN${dn} (code Cosmac à compléter)`, CLE_COMPLETER, 'Nord Picardie Joints', `Joint fibre ACS rose 2 mm DN${dn}`, 'Catalogue Chauffage Collectif 2026-2027'),
     );
   }
   return memo(idJoint(dn), (id) =>
-    produit(id, j.label, j.cosmac, 'Nord Picardie Joints', `Réf. ${j.ref} • Ø ${j.dim} mm`, 'Catalogue COSMAC', 'p. 326'),
+    produit(id, j.label, j.cosmac, 'Nord Picardie Joints', `Réf. ${j.ref} • Ø ${j.dim} mm`, 'Catalogue Chauffage Collectif 2026-2027', 'p. 326'),
   );
 }
 
 function pTirant(cosmac: string, dim: string, ref: string): Product {
   return memo(idTirant(cosmac, dim), (id) =>
-    produit(id, `Tirant zingué Ø ${dim} — sans écrou`, cosmac, 'Plafometal', `Réf. ${ref} • Livré sans écrou`, 'Catalogue COSMAC', 'p. 325'),
+    produit(id, `Tirant zingué Ø ${dim} — sans écrou`, cosmac, 'Plafometal', `Réf. ${ref} • Livré sans écrou`, 'Catalogue Chauffage Collectif 2026-2027', 'p. 325'),
   );
 }
 
@@ -172,27 +192,35 @@ function pEcrou(m: number): Product | undefined {
   const n = NUTS_BY_M[m];
   if (!n) return undefined;
   return memo(idEcrou(m), (id) =>
-    produit(id, `${n.label} (2 écrous par tirant)`, n.cosmac, n.marque, `Réf. ${n.ref} • Filetage M${m}`, 'Catalogue COSMAC', 'p. 325'),
+    produit(id, `${n.label} (2 écrous par tirant)`, n.cosmac, n.marque, `Réf. ${n.ref} • Filetage M${m}`, 'Catalogue Chauffage Collectif 2026-2027', 'p. 325'),
   );
 }
 
 function pTige(m: number): Product | undefined {
   const t = THREADED_RODS[m];
   if (!t) return undefined;
-  return memo(idTige(m, t.cosmac), (id) =>
-    produit(id, t.label, t.cosmac, t.marque, `Longueur 1 m • Filetage M${m} • À recouper à la longueur du tirant`, 'Catalogue COSMAC'),
-  );
+  return memo(idTige(m, t.cosmac), (id) => {
+    const p = produit(id, t.label, t.cosmac, t.marque, `Longueur 1 m • Filetage M${m} • À recouper à la longueur du tirant`, 'Catalogue Chauffage Collectif 2026-2027', 'p. 324');
+    if (m === 24) {
+      p.status = 'to_confirm';
+      p.source = { doc: 'Catalogue Cosmac 2014 — boulonnerie', note: 'Code absent du catalogue 2026-2027 : à vérifier avant commande.' };
+    }
+    return p;
+  });
 }
 
-/** Vis ou boulon Cosmac 2014 : diamètre et longueur à confirmer avant commande. */
+/** Vis ou boulon : à confirmer seulement si le code n'est pas dans le catalogue 2026-2027. */
 function pAttache(id: string, designation: string, b: BoulonZingue, detail: string): Product {
   return memo(id, (pid) => {
-    const p = produit(pid, designation, b.cosmac, 'LM Fixations', `Classe TH 6.8 • ${b.dim} • Réf. ${b.ref} • ${detail}${b.alerte ? ` • ${b.alerte}` : ''}`, 'Catalogue Cosmac 2014 — boulonnerie');
-    p.status = 'to_confirm';
-    p.source = {
-      doc: 'Catalogue Cosmac 2014 — boulonnerie',
-      note: 'Référence, diamètre et longueur issues du catalogue Cosmac 2014 (cohérents avec le perçage EN 1092-1) : à vérifier avant commande.',
-    };
+    const p = produit(
+      pid, designation, b.cosmac || CLE_COMPLETER, 'LM Fixations',
+      `Classe TH 6.8 • ${b.dim}${b.ref ? ` • Réf. ${b.ref}` : ''} • ${detail}`,
+      'Catalogue Chauffage Collectif 2026-2027', 'p. 324',
+    );
+    if (b.ancien) {
+      p.status = 'to_confirm';
+      p.source = { doc: 'Catalogue Cosmac 2014 — boulonnerie', note: 'Code absent du catalogue 2026-2027 : à vérifier avant commande.' };
+    }
     return p;
   });
 }
@@ -202,10 +230,10 @@ function pVisLug(dn: number, pn: Pn): { produit: Product; regle: BoulonZingue; t
   if (!regle) return undefined;
   const trous = trousParBride(dn, pn);
   const produit_ = pAttache(
-    idVisLug(dn, pn),
-    `Vis H zinguée TH 6.8 ${regle.dim} — montage oreilles taraudées DN ${dn}`,
+    idVisLug(regle),
+    `Vis H zinguée TH 6.8 ${regle.dim}`,
     regle,
-    `1 vis par trou et par côté de la vanne (${trous} trous par bride)`,
+    'Montage sur oreilles taraudées',
   );
   return { produit: produit_, regle, trous };
 }
@@ -215,17 +243,17 @@ function pBoulon(dn: number, pn: Pn): { produit: Product; regle: BoulonZingue; t
   if (!regle) return undefined;
   const trous = trousParBride(dn, pn);
   const produit_ = pAttache(
-    idBoulon(dn, pn),
-    `Boulon zingué TH 6.8 ${regle.dim} — assemblage 2 brides DN ${dn} ${pn}`,
+    idBoulon(regle.cosmac),
+    `Boulon zingué TH 6.8 ${regle.dim}`,
     regle,
-    `1 boulon par trou et par bride (${trous} trous par bride)`,
+    'Assemblage de brides',
   );
   return { produit: produit_, regle, trous };
 }
 
-function pRincage(r: { cosmac: string; label: string }): Product {
+function pRincage(r: { cosmac: string; ref: string; label: string }): Product {
   return memo(idRincage(r.cosmac), (id) =>
-    produit(id, r.label, r.cosmac, 'Sferaco', 'Robinet de rinçage sur filtre à brides • EZfitt', 'Catalogue COSMAC'),
+    produit(id, r.label, r.cosmac, 'EZfitt', `Réf. ${r.ref} • Boisseau sphérique mâle / femelle, poignée plate rouge`, 'Catalogue Chauffage Collectif 2026-2027', 'p. 266'),
   );
 }
 
@@ -260,11 +288,22 @@ export type LigneKit = {
   aCompleter?: boolean;
 };
 
-/** Bride demandée si elle existe à ce DN, sinon collerette 11/B1. */
-export function brideRetenue(bride: BrideType, dn: number): { type: BrideType; substitut: boolean } {
-  if (FLANGES_CATALOG[bride].items[dn]) return { type: bride, substitut: false };
-  return { type: 'collerette_11B1', substitut: true };
+/**
+ * Bride demandée si elle existe à ce DN et à ce perçage. Sinon collerette 11/B1, ou bride plate en PN10
+ * à partir du DN200. En DN300 PN10 aucune bride n'existe : la ligne reste « À compléter ».
+ */
+export function brideRetenue(bride: BrideType, dn: number, pn: Pn): { type: BrideType; substitut: boolean } {
+  if (brideItem(bride, dn, pn)) return { type: bride, substitut: false };
+  const repli = (['collerette_11B1', 'plate_01A'] as BrideType[]).find((t) => brideItem(t, dn, pn));
+  return repli ? { type: repli, substitut: true } : { type: bride, substitut: false };
 }
+
+/** Trous de la bride retenue : au DN65, 8 trous sauf bride taraudée BSP (4). */
+const trousBride = (type: BrideType, dn: number, pn: Pn): number =>
+  brideItem(type, dn, pn)?.trous ?? (dn === 65 ? 8 : trousParBride(dn, pn));
+
+/** Dimension réelle du tirant livré, lue dans sa référence : ADX16130Z = 16x130. */
+const dimTirant = (ref: string): string => ref.replace(/^ADX(\d{2})(\d{3})Z$/, '$1x$2');
 
 const dnTirant = (dn: number): number | undefined => {
   const cles = Object.keys(WAFER_TIE_RODS).map(Number).sort((a, b) => a - b);
@@ -285,47 +324,50 @@ export function besoins(x: ChoixVanne): Besoin[] {
   // Cas A : produit taraudé, aucun kit.
   if (!x.avecKit || eq.montage === 'THREADED') return out;
 
-  const pn = pnEffectif(dn, x.pn);
+  const pn = pnEffectif(dn, x.pn, eq.pnFixe);
 
   // Brides : 2 par vanne (1 par côté).
-  const { type: bride, substitut } = brideRetenue(x.bride, dn);
-  const brideProduit = pBride(bride, dn);
-  if (brideProduit) {
-    out.push({
-      produit: brideProduit,
-      qteUnitaire: 2,
-      note: substitut
-        ? `Bride ${BRIDES_LABELS[x.bride]} indisponible en DN ${dn} : bride à collerette 11/B1 retenue`
-        : '2 brides (1 par côté)',
-    });
-  }
+  const { type: bride, substitut } = brideRetenue(x.bride, dn, pn);
+  const notesBride = [
+    substitut ? `Bride ${BRIDES_LABELS[x.bride]} indisponible en DN ${dn}${dn >= 200 ? ` ${pn}` : ''} : ${BRIDES_LABELS[bride]} retenue` : '2 brides (1 par côté)',
+    bride === 'collerette_11B1' && dn === 200 && pn === 'PN16' ? 'À confirmer : la page 324 indique 8 trous pour F31309, 12 attendus en PN16' : '',
+  ];
+  out.push({ produit: pBride(bride, dn, pn), qteUnitaire: 2, note: notesBride.filter(Boolean).join(' • ') });
 
-  const ajouterTirants = (noteMontage: string): void => {
+  const ajouterTirants = (): void => {
     const d = dnTirant(dn);
     const regle = d != null ? WAFER_TIE_RODS[d][pn] ?? WAFER_TIE_RODS[d].PN16 : undefined;
     if (!regle) return;
+    // DN65 : le tableau p. 262 indique 4 ou 8 tirants, selon les trous de la bride.
+    const nb = dn === 65 ? trousBride(bride, dn, pn) : regle.qty;
+    const dim = dimTirant(regle.ref);
+    const manque = Number(regle.dim.split('x')[1]) - Number(dim.split('x')[1]);
+    const aConfirmer = [
+      manque > 0 ? `À confirmer : tirant de ${manque} mm plus court que le ${regle.dim} prévu en DN ${dn}` : '',
+      eq.montage === 'WAFER_CHECK_VALVE' ? `À confirmer : longueur prévue pour une vanne papillon, à vérifier avec l’épaisseur du clapet DN ${dn}` : '',
+    ].filter(Boolean).map((t) => ` • ${t}`).join('');
     if (x.tirantsFiletes && THREADED_RODS[regle.m]) {
       const tige = pTige(regle.m);
       if (tige) {
         out.push({
           produit: tige,
-          qteUnitaire: regle.qty,
-          note: `${regle.qty} tiges de 1 m à recouper (longueur du tirant ${regle.dim})`,
+          qteUnitaire: nb,
+          note: `DN ${dn} : ${nb} par équipement, à recouper (tirant ${regle.dim})${eq.montage === 'WAFER_CHECK_VALVE' ? aConfirmer : ''}`,
         });
       }
     } else {
       out.push({
-        produit: pTirant(regle.cosmac, regle.dim, regle.ref),
-        qteUnitaire: regle.qty,
-        note: `${noteMontage} • ${regle.qty} tirants ${regle.dim}${x.tirantsFiletes ? ' • tige filetée indisponible pour ce diamètre : tirants conservés' : ''}`,
+        produit: pTirant(regle.cosmac, dim, regle.ref),
+        qteUnitaire: nb,
+        note: `DN ${dn} : ${nb} par équipement${x.tirantsFiletes ? ', tige filetée indisponible' : ''}${aConfirmer}`,
       });
     }
     const ecrou = pEcrou(regle.m);
     if (ecrou) {
       out.push({
         produit: ecrou,
-        qteUnitaire: regle.qty * 2,
-        note: `2 écrous par tirant (${regle.qty} tirants M${regle.m})`,
+        qteUnitaire: nb * 2,
+        note: '2 écrous par tirant',
       });
     }
   };
@@ -333,26 +375,27 @@ export function besoins(x: ChoixVanne): Besoin[] {
   switch (eq.montage) {
     case 'WAFER_LUG_CENTERING':
       // Cas B : 2 brides + tirants + écrous, 0 joint (manchette EPDM de la vanne).
-      ajouterTirants('Vanne papillon à oreilles de centrage');
+      ajouterTirants();
       break;
     case 'LUG_TAPPED': {
       // Cas C : 2 brides + vis H (une vis par trou et par côté), 0 joint.
       const vis = pVisLug(dn, pn);
+      const trousVis = trousBride(bride, dn, pn);
       if (vis) {
         out.push({
           produit: vis.produit,
-          qteUnitaire: vis.trous * 2,
-          note: `Vis H TH 6.8 ${vis.regle.dim} : ${vis.trous} par bride × 2 côtés de la vanne`,
+          qteUnitaire: trousVis * 2,
+          note: `DN ${dn} ${libellePn(dn, pn)} : ${trousVis * 2} par équipement (${trousVis} par côté)${vis.regle.alerte ? ` • À confirmer : ${vis.regle.alerte}` : ''}`,
         });
       }
       break;
     }
     case 'WAFER_CHECK_VALVE':
-      // Cas E : tirants traversants adaptés à l'épaisseur entre-brides, 0 joint par défaut.
-      ajouterTirants('Clapet sandwich entre-brides');
+      // Cas E : 2 brides + 2 joints ACS rose (retirables) + tirants et écrous.
       if (x.jointsSandwich) {
-        out.push({ produit: pJoint(dn), qteUnitaire: 2, note: '2 joints fibre ACS rose 2 mm (option)' });
+        out.push({ produit: pJoint(dn), qteUnitaire: 2, note: '2 joints fibre ACS rose 2 mm (1 par bride)' });
       }
+      ajouterTirants();
       break;
     default: {
       // Cas D : 2 brides + 2 joints fibre ACS rose + boulons TH 6.8 pour les 2 brides.
@@ -366,10 +409,10 @@ export function besoins(x: ChoixVanne): Besoin[] {
         out.push({
           produit: boulon.produit,
           qteUnitaire: boulon.trous * 2,
-          note: `${boulon.trous * 2} boulons ${boulon.regle.dim} pour les 2 brides (${boulon.trous} trous par bride, ${pn})`,
+          note: `DN ${dn} ${libellePn(dn, pn)} : ${boulon.trous * 2} par équipement (${boulon.trous} par bride)${boulon.regle.alerte ? ` • À confirmer : ${boulon.regle.alerte}` : ''}`,
         });
       }
-      if (eq.optionRincage && x.robinetRincage) {
+      if (eq.optionRincage && x.robinetRincage && dn >= 50) {
         const r = rinçagePourDn(dn);
         out.push({
           produit: pRincage(r),
@@ -421,7 +464,7 @@ export function genererVannes(liste: ChoixVanne[]): GeneratedLine[] {
       const cur = agg.get(b.produit.id);
       if (cur) {
         cur.qty += b.qteUnitaire * q;
-        if (!cur.note && b.note) cur.note = b.note;
+        if (b.note && !(cur.note ?? '').split(' ; ').includes(b.note)) cur.note = [cur.note, b.note].filter(Boolean).join(' ; ');
       } else {
         agg.set(b.produit.id, { qty: b.qteUnitaire * q, note: b.note });
       }
@@ -436,10 +479,18 @@ export function configLabelVannes(liste: ChoixVanne[]): string {
   return `${liste.length} choix • ${n} équipement${n > 1 ? 's' : ''}`;
 }
 
+const avecBrides = (x: ChoixVanne): boolean => x.avecKit && (equipementDe(x.equipementId)?.montage ?? 'THREADED') !== 'THREADED';
+
 /** Alertes affichées sur le listing. */
 export function alertesVannes(liste: ChoixVanne[]): string[] {
   const out: string[] = [];
   let aCompleter = 0;
+  if (liste.some((x) => avecBrides(x) && x.dn >= 300 && pnEffectif(x.dn, x.pn, equipementDe(x.equipementId)?.pnFixe) === 'PN10')) {
+    out.push('DN300 en PN10 : le catalogue n’a pas de bride PN10 à ce diamètre, à demander au fournisseur.');
+  }
+  if (liste.some((x) => avecBrides(x) && x.dn === 65 && equipementDe(x.equipementId)?.montage === 'FLANGED_STANDARD')) {
+    out.push('DN65 à brides : 8 boulons comptés comme dans le tableau p. 262. Si l’équipement a 8 trous par bride, il en faut 16.');
+  }
   for (const x of liste) {
     for (const b of besoins(x)) {
       if (b.produit.reference === CLE_COMPLETER) aCompleter += 1;
@@ -453,3 +504,67 @@ export function alertesVannes(liste: ChoixVanne[]): string[] {
 
 /** Brides, joints ACS rose et boulons : repris par le module circulateurs. */
 export { pBride, pBoulon, pJoint };
+
+// ---------- Vue 3D ----------
+
+/** Paramètres de la vue 3D, tirés du même kit que le listing. */
+export function vue3D(x: ChoixVanne): { params: Params3D; etiquettes: Etiquette3D[] } | null {
+  const eq = equipementDe(x.equipementId);
+  const variante = eq?.variantes.find((v) => v.dn === x.dn) ?? eq?.variantes[0];
+  if (!eq || !variante) return null;
+  const dn = variante.dn;
+  const kit = besoins(x);
+  const trouver = (prefixe: string): Besoin | undefined => kit.find((b) => b.produit.id.startsWith(prefixe));
+  const fixation = trouver('van-tirant:') ?? trouver('van-tige:') ?? trouver('van-boulon:') ?? trouver('van-vis-lug:');
+  const joint = trouver('van-joint');
+  const ecrou = trouver('van-ecrou:');
+  const brideB = trouver('van-bride:');
+  const pn = pnEffectif(dn, x.pn, eq.pnFixe);
+  const type = brideRetenue(x.bride, dn, pn).type;
+  const taraude = eq.montage === 'THREADED';
+  const texte = `${eq.id} ${eq.nom} ${eq.caracteristiques}`.toLowerCase();
+  const forme: Params3D['forme'] =
+    eq.famille === 'papillons' ? 'papillon'
+    : eq.famille === 'sphere' ? 'sphere'
+    : eq.famille === 'soupape' ? (texte.includes('opercule') ? 'opercule' : 'soupape')
+    : eq.famille === 'filtres' ? 'filtre'
+    : eq.famille === 'manchettes' ? 'manchette'
+    : eq.montage === 'WAFER_CHECK_VALVE' ? (texte.includes('double') ? 'double' : 'simple')
+    : 'clapet';
+  const corps = taraude
+    ? (/inox cf8m|corps inox/.test(texte) ? 0xc4cad1 : /bronze/.test(texte) ? 0xb0703c : /fonte/.test(texte) ? 0x1f66b5 : 0xc79a45)
+    : /noire/.test(texte) ? 0x23282f
+    : forme === 'simple' ? 0xb4bcc5
+    : forme === 'manchette' ? 0x4b535d
+    : 0x1a55b8;
+  const parCote = fixation ? fixation.qteUnitaire / (eq.montage === 'FLANGED_STANDARD' || eq.montage === 'LUG_TAPPED' ? 2 : 1) : 4;
+  const diametre = /M(\d{2})/.exec(fixation?.produit.designation ?? '')?.[1] ?? /Ø (\d{2})x/.exec(fixation?.produit.designation ?? '')?.[1];
+  const params: Params3D = {
+    forme,
+    montage: eq.montage,
+    commande: eq.sousFamille === 'motorisee' ? 'moteur' : /réducteur manuel$/.test(eq.caracteristiques.toLowerCase()) || (/réducteur/.test(texte) && dn >= 200) || dn >= 250 ? 'reducteur' : 'levier',
+    dn,
+    tube: EQUIVALENCE_PAR_DN[dn]?.outerMm ?? dn * 1.1,
+    corps,
+    obturateur: /papillon inox 316|battant inox|inox/.test(texte) || forme === 'sphere' ? 0xd5dbe1 : 0x3a4652,
+    kit: x.avecKit && !taraude,
+    joints: Boolean(joint),
+    bride: type,
+    trous: trousBride(type, dn, pn),
+    fixations: parCote,
+    filetage: Number(diametre ?? (dn <= 25 ? 12 : 16)),
+  };
+  const ligne = (ancre: Etiquette3D['ancre'], b: Besoin | undefined, nom: string): Etiquette3D[] =>
+    b ? [{ ancre, code: b.produit.reference, texte: `${b.qteUnitaire} ${nom}` }] : [];
+  const nomFix = trouver('van-tirant:') ? 'tirants' : trouver('van-tige:') ? 'tiges filetées' : trouver('van-boulon:') ? 'boulons' : 'vis';
+  return {
+    params,
+    etiquettes: [
+      ...ligne('vanne', kit[0], `équipement DN ${dn}`),
+      ...ligne('bride', brideB, 'brides'),
+      ...ligne('joint', joint, 'joints ACS rose'),
+      ...ligne('fixation', fixation, nomFix),
+      ...ligne('ecrou', ecrou, 'écrous'),
+    ],
+  };
+}

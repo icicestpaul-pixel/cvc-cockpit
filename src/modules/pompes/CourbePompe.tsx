@@ -65,7 +65,10 @@ export default function CourbePompe({ pompe, equivalent, point, hgeo, onPoint }:
   // Noms posés sur les courbes, écartés s'ils se touchent.
   const noms = pompes.map((p, i) => {
     const q = debitMax(p) * (pompes.length > 1 && i === 0 ? 0.24 : pompes.length > 1 ? 0.62 : 0.4);
-    return { p, x: X(q), y: Y(hauteur(p, q) ?? 0) - 9 };
+    // Le nom de la courbe la plus basse passe dessous, l'autre dessus.
+    const voisine = pompes.length > 1 ? hauteur(pompes[1 - i], q) ?? 0 : -1;
+    const h = hauteur(p, q) ?? 0;
+    return h < voisine ? { p, x: X(q) - 30, y: Y(h) + 20 } : { p, x: X(q) + 2, y: Y(h) - 9 };
   });
   const qv = vise ?? null;
   const bulleDroite = qv !== null && X(qv) < W / 2;

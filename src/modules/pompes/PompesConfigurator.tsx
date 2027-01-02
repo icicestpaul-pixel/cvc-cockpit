@@ -5,7 +5,7 @@ import { debitMax, hauteur, hauteurMax, pointReel, pointReference } from './cour
 import CourbePompe, { COULEUR_MARQUE } from './CourbePompe';
 import PompeVue3D, { VignettePompe } from './PompeVue3D';
 import {
-  CATEGORIES, besoinsPompe, categorieDe, choixPour, equivalences, gammesDe, libelleTension, optionsDe, pompeDe,
+  CATEGORIES, NOTE_DN65, besoinsPompe, categorieDe, choixPour, equivalences, gammesDe, libelleTension, optionsDe, pompeDe,
   type CategorieId, type ChoixPompe, type Equivalence,
 } from './regles';
 import './pompes.css';
@@ -21,7 +21,7 @@ const fr = (n: number, d = 1): string => n.toLocaleString('fr-FR', { maximumFrac
 const normal = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
 const couvre = (p: Pompe, q: number, h: number): boolean => (hauteur(p, q) ?? 0) >= h * 0.97;
 const premier = (marque: Marque, gamme: string): Pompe => POMPES.find((p) => p.marque === marque && p.gamme === gamme) ?? POMPES[0];
-const BRIDES: BrideType[] = ['collerette_11B1', 'plate_01A', 'taraudee_din'];
+const BRIDES = Object.keys(BRIDES_LABELS) as BrideType[];
 const DEPART = POMPES.find((p) => p.nom === 'Stratos MAXO 40/0,5-8 PN 6/10-R7') ?? POMPES[0];
 
 const VERDICTS: Record<Equivalence['verdict'], [string, string]> = {
@@ -72,7 +72,7 @@ export default function PompesConfigurator({ liste, onChange, onHome, onDevis }:
   const [equiId, setEquiId] = useState('');
   const [comparer, setComparer] = useState(false);
   const [message, setMessage] = useState('');
-  const apercu = useRef<HTMLDivElement>(null);
+  const apercu = useRef<HTMLElement>(null);
 
   const pompe = pompeDe(choix.pompeId) ?? DEPART;
   const autre: Marque = pompe.marque === 'Wilo' ? 'Grundfos' : 'Wilo';
@@ -242,8 +242,8 @@ export default function PompesConfigurator({ liste, onChange, onHome, onDevis }:
           </section>
         </div>
 
-        <div className="pmp-col" ref={apercu}>
-          <section className="pmp-carte pmp-carte-3d">
+        <div className="pmp-col">
+          <section className="pmp-carte pmp-carte-3d" ref={apercu}>
             <PompeVue3D
               pompes={comparer && equi ? [pompe, equi.pompe] : [pompe]} q={choix.q} h={Math.min(choix.h, dispo || choix.h)}
               comparer={{ actif: comparer && !!equi, possible: !!equi, onChange: setComparer }}
@@ -315,6 +315,7 @@ export default function PompesConfigurator({ liste, onChange, onHome, onDevis }:
                 {BRIDES.map((b) => <button key={b} type="button" aria-pressed={choix.bride === b} className={choix.bride === b ? 'on' : ''} onClick={() => setChoix({ ...choix, bride: b })}>{BRIDES_LABELS[b]}</button>)}
               </div>
             )}
+            {choix.avecKit && pompe.bride && pompe.dn === 65 && choix.bride !== 'taraudee_bsp' && <p className="pmp-etat pmp-etat-attention">{NOTE_DN65}</p>}
             {groupes.map((g) => {
               const du = options.filter((o) => o.groupe === g);
               const ids = du.map((o) => o.acc.id);

@@ -1,0 +1,23 @@
+.v3d { position: relative; margin: 14px 0 4px; border-radius: 18px; overflow: hidden; background: radial-gradient(120% 90% at 50% 18%, #24395c 0%, #101c33 55%, #0a1222 100%); color: #eef4ff; }
+.v3d-scene { position: relative; height: clamp(360px, 46vw, 480px); }
+.v3d-scene canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.v3d-scene canvas:active { cursor: grabbing; }
+.v3d-etiquettes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.v3d-etiquettes svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.v3d-etiquettes line { stroke: rgba(238, 244, 255, 0.55); stroke-width: 1.2; }
+.v3d-etiquettes circle { fill: #fff; }
+.v3d-etiquette { position: absolute; left: 0; top: 0; padding: 4px 9px; border-radius: 9px; background: rgba(8, 15, 29, 0.82); border: 1px solid rgba(238, 244, 255, 0.22); font-size: 12.5px; line-height: 1.25; white-space: nowrap; will-change: transform; }
+.v3d-etiquette b { display: block; font-size: 13px; }
+.v3d-etiquette.rose { border-color: #ef7f9a; }
+.v3d-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px 12px; background: rgba(6, 12, 24, 0.55); }
+.v3d-barre button { min-height: 44px; padding: 0 14px; border: 1px solid rgba(238, 244, 255, 0.25); border-radius: 12px; background: rgba(238, 244, 255, 0.1); color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.v3d-barre button[aria-pressed='true'] { background: #eef4ff; color: #0a1222; }
+.v3d-barre button:focus-visible, .v3d-barre input:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
+.v3d-barre button:disabled { opacity: 0.45; cursor: default; }
+.v3d-curseur { display: flex; align-items: center; gap: 10px; flex: 1 1 100%; font-size: 13px; }
+.v3d-curseur input { flex: 1; min-width: 0; height: 32px; accent-color: #7cc4ff; }
+.v3d-secours { padding: 24px; font-size: 14px; }
+.van-fiche { scroll-margin-top: 12px; }
+@media (min-width: 701px) { .van-fiche { scroll-margin-top: 150px; } }
+/* Sur téléphone, le bandeau collant cacherait la vue 3D : il défile avec la page sur cette fiche. */
+@media (max-width: 700px) { body:has(.v3d) .top-shell { position: static; } }

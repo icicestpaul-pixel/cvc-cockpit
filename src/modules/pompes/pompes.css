@@ -1,8 +1,8 @@
 /* Circulateurs, relevage, surpression. */
 .pmp { --p: #047857; --p2: #059669; --pl: #ecfdf5; --l: #e2e8f0; --t: #0f172a; --d: #55637a; color: var(--t); display: flex; flex-direction: column; gap: 14px; }
 .pmp * { box-sizing: border-box; }
-.pmp button, .pmp input, .pmp select { font: inherit; }
-.pmp button { cursor: pointer; }
+:where(.pmp) :is(button, input, select) { font: inherit; }
+:where(.pmp) button { cursor: pointer; }
 .pmp button:disabled { opacity: 0.4; cursor: not-allowed; }
 .pmp :is(button, input, select, summary):focus-visible { outline: 2px solid var(--p2); outline-offset: 2px; }
 .pmp h2, .pmp h3, .pmp h4, .pmp p { margin: 0; }
@@ -50,7 +50,7 @@
 .pmp-case input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--p); }
 .pmp-case small { display: block; color: var(--d); font-size: 12px; }
 
-.pmp-modeles { display: flex; flex-direction: column; max-height: 400px; overflow-y: auto; margin: 0 -6px; overscroll-behavior: contain; }
+.pmp-modeles { display: flex; flex-direction: column; max-height: 620px; overflow-y: auto; margin: 0 -6px; overscroll-behavior: contain; }
 .pmp-modeles button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; text-align: left; padding: 9px 10px; border: 0; border-radius: 10px; background: none; color: var(--t); }
 .pmp-modeles button + button { box-shadow: 0 -1px 0 #f1f5f9; }
 .pmp-modeles button:hover { background: #f8fafc; }
@@ -74,7 +74,7 @@
 .pmp-etat-attention { background: #fffbeb; color: #7c4a03; }
 
 /* Aperçu 3D */
-.pmp-carte-3d { padding: 0; overflow: hidden; }
+.pmp-carte-3d { padding: 0; overflow: hidden; scroll-margin-top: 110px; }
 .pmp-carte-3d > .pmp-etat { margin: 0 16px 16px; }
 .pmp-3d { --nuit: 0; position: relative; height: 480px; isolation: isolate; background: linear-gradient(rgba(7, 18, 36, var(--nuit)), rgba(10, 36, 64, var(--nuit))), radial-gradient(circle at 50% 38%, #fff, #e3e9f0 58%, #c6d0db); }
 .pmp-3d-grand { position: fixed; inset: 0; z-index: 1000; height: 100dvh; }
@@ -165,6 +165,8 @@
 
 @media (max-width: 1023px) {
   .pmp-grille { grid-template-columns: minmax(0, 1fr); }
+  .pmp-col { display: contents; }
+  .pmp-carte-3d { order: -1; }
   .pmp-modeles { max-height: 300px; }
 }
 @media (max-width: 720px) {
@@ -179,6 +181,7 @@
   .pmp-3d-grand { height: 100dvh; }
   .pmp-3d-haut { left: 8px; right: 8px; top: 8px; }
   .pmp-3d-bas { left: 8px; right: 8px; bottom: 8px; }
+  .pmp-3d-legende { display: none; }
   .pmp-3d-haut .pmp-segments { width: 100%; }
   .pmp-3d-haut .pmp-segments button { flex: 1; padding: 9px 4px; }
   .pmp-balise { font-size: 11px; padding: 3px 7px; }

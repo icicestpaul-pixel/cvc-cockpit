@@ -403,7 +403,7 @@ export class Moteur3D {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     const demi = Math.tan((15 * Math.PI) / 180) * Math.min(1, this.camera.aspect);
-    const R = (this.rayon / demi) * 1.03 * this.angle.zoom;
+    const R = (this.rayon / demi) * 1.03 * this.angle.zoom * (w < 560 ? 1 + doux(this.e) * 0.3 : 1);
     const { a, b } = this.angle;
     this.camera.position.set(this.centre.x + R * Math.sin(b) * Math.sin(a), this.centre.y + R * Math.cos(b), this.centre.z + R * Math.sin(b) * Math.cos(a));
     this.camera.near = R * 0.05;
@@ -454,11 +454,12 @@ export class Moteur3D {
     const traits: string[] = [];
     cotes.forEach((liste, c) => {
       liste.sort((u, z) => u.y - z.y);
-      const pas = Math.min(34, (h - 40) / Math.max(1, liste.length));
-      let y = 22;
+      const [haut, bas] = w < 560 ? [112, 62] : [66, 62];
+      const pas = Math.min(34, (h - haut - bas) / Math.max(1, liste.length));
+      let y = haut;
       liste.forEach((o, k) => {
         const reste = (liste.length - 1 - k) * pas;
-        y = Math.max(y, Math.min(h - 20 - reste, o.y));
+        y = Math.max(y, Math.min(h - bas - reste, o.y));
         const l = o.b.offsetWidth;
         const bx = c === 0 ? 8 : w - 8 - l;
         o.b.style.opacity = o.force.toFixed(2);

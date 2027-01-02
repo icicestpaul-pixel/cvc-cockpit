@@ -289,7 +289,7 @@ export default function HomeMenu({
               <span className="hub-thumb">
                 <IconeOutil type="pompe" />
               </span>
-              <span className="hub-badge hub-badge-emerald">Wilo • Grundfos 3D</span>
+              <span className="hub-badge hub-badge-emerald">Wilo • Grundfos</span>
             </div>
             <div>
               <h3>Circulateurs / Relevage / Surpression</h3>

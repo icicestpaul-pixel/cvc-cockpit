@@ -183,7 +183,7 @@ export function equivalences(p: Pompe, q: number, h: number, max = 4): { liste: 
     score += couverture < 1 ? (1 - couverture) * 4 : (couverture - 1) * 0.9;
     score += Math.abs(Math.log(debitMax(c) / debitMax(p))) * 0.35;
     if (p.bride !== c.bride) score += 0.5;
-    score += Math.abs(Math.log2(dnUsage(c) / dnUsage(p))) * 0.8;
+    score += Math.abs(Math.log2(dnUsage(c) / dnUsage(p))) * 1.5;
     if (ecart('Entraxe')) score += 0.1 + Math.abs(p.entraxe - c.entraxe) / 1000;
     if (ecart('Pression')) score += 0.15;
     if (ecart('Alimentation')) score += 0.35;
@@ -303,6 +303,9 @@ function raccordUnion(p: Pompe): string | undefined {
   return ({ 15: 'gu15', 20: 'gu20', 25: 'gu25', 32: 'gu32' } as Record<number, string>)[p.dn];
 }
 
+/** Les circulateurs DN 65 sont percés à 4 trous, la plupart des contre-brides DN 65 PN 16 à 8 trous. */
+export const NOTE_DN65 = 'DN 65 : les circulateurs sont en général percés à 4 trous. Vérifiez que la contre-bride l’est aussi (la taraudée BSP F31437 du catalogue a 4 trous).';
+
 export type BesoinPompe = { produit: Product; qte: number; note?: string };
 
 /** Matériel d'un poste (1 pompe, ou 2 pour un relevage double). */
@@ -310,14 +313,14 @@ export function besoinsPompe(x: ChoixPompe): BesoinPompe[] {
   const p = pompeDe(x.pompeId);
   if (!p) return [];
   const n = x.duo && p.usage === 'relevage' ? 2 : 1;
-  const out: BesoinPompe[] = [{ produit: produitDePompe(p), qte: n, note: n === 2 ? '2 pompes en secours ou en cascade' : undefined }];
+  const out: BesoinPompe[] = [{ produit: produitDePompe(p), qte: n, note: n === 2 ? 'Poste à 2 pompes' : undefined }];
   if (x.avecKit && !p.consult) {
     if (p.bride) {
       // Pompe à brides : contre-brides, joints fibre ACS rose et boulons. Relevage : refoulement seul.
       const cotes = (p.usage === 'relevage' ? 1 : 2) * n;
       const pn: Pn = pnEffectif(p.dn, pnMax(p) >= 16 ? 'PN16' : 'PN10');
-      const { type, substitut } = brideRetenue(x.bride, p.dn);
-      const bride = pBride(type, p.dn);
+      const { type, substitut } = brideRetenue(x.bride, p.dn, pn);
+      const bride = pBride(type, p.dn, pn);
       const boulon = pBoulon(p.dn, pn);
       if (bride) out.push({ produit: bride, qte: cotes, note: substitut ? 'Modèle demandé indisponible dans ce diamètre : collerette 11/B1 retenue' : 'Contre-bride, une par raccordement' });
       out.push({ produit: pJoint(p.dn), qte: cotes, note: 'Joint fibre ACS rose, un par bride' });
@@ -370,6 +373,7 @@ export function alertesPompes(liste: ChoixPompe[]): string[] {
     sansCode += besoinsPompe(x).filter((b) => b.produit.reference === A_COMPLETER).length;
     const dispo = hauteur(p, x.q) ?? 0;
     if (dispo < x.h * 0.97) out.add(`${nom} : ${fr(dispo)} m disponibles à ${fr(x.q)} m³/h pour ${fr(x.h)} m demandés.`);
+    if (p.dn === 65 && p.bride && x.avecKit && x.bride !== 'taraudee_bsp') out.add(NOTE_DN65);
     if (p.alerte) out.add(`${nom} : ${p.alerte}`);
     if (p.fiab === 'estimee') out.add(`${nom} : courbe estimée, point de fonctionnement à confirmer sur la fiche ${p.marque}.`);
   }
