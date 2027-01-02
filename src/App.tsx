@@ -1,5 +1,5 @@
 import { Fragment, Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import {
   addManualLine,
   emptyProject,
@@ -52,12 +52,7 @@ import {
   type CatalogueRadiateurs,
   type ChoixRadiateur,
 } from './modules/radiateurs/regles';
-import {
-  loadCatalog,
-  loadFamily,
-  type Catalog,
-  type CatalogFamily,
-} from './modules/chaudieres-atlantic/catalogDb';
+import { loadCatalog, loadFamily, type Catalog } from './modules/chaudieres-atlantic/catalogDb';
 import {
   DEFAULT_ANSWERS,
   configLabel,
@@ -99,10 +94,6 @@ async function chargerRadiateurs(): Promise<CatalogueRadiateurs> {
 /** Affichage des prix, totaux, remise et mention d'éco-participation. */
 const AFFICHER_PRIX = false;
 
-const MENU_LABELS: Record<string, string> = {
-  chaudieres: 'Chaudières',
-};
-
 const STATUS_LABELS: Record<ProjectStatus, string> = {
   brouillon: 'Brouillon',
   envoye: 'Envoyé',
@@ -132,7 +123,16 @@ const REPONSES_VIDES: ProjectAnswers = { chaudiere: null, rubis: null, radiateur
 
 type Persisted = { project: Project; answers: ProjectAnswers; cloudId: string | null };
 
-type View = 'home' | 'boiler' | 'rubis' | 'radiateurs' | 'vannes' | 'pompes' | 'listing';
+type View = 'home' | 'chaleur' | 'boiler' | 'rubis' | 'radiateurs' | 'vannes' | 'pompes' | 'listing';
+
+/** Produits de l'espace Production de chaleur, classés par type puis par marque Atlantic. */
+const CHALEUR_PRODUITS = [
+  { slug: 'varmax-2', type: 'chaudieres', famille: 'varmax', badge: 'Sol', nom: 'Varmax 2', sous: 'Chaudière sol gaz à condensation' },
+  { slug: 'varfree-evo', type: 'chaudieres', famille: 'varfree', badge: 'Murale', nom: 'Varfree Evo', sous: 'Chaudière murale gaz à condensation' },
+  { slug: 'rubis-evo', type: 'ecs', famille: null, badge: 'ECS', nom: 'Rubis Evo', sous: 'Producteur d’eau chaude sanitaire à échangeur à plaques' },
+] as const;
+
+type ChaleurType = (typeof CHALEUR_PRODUITS)[number]['type'];
 
 /** Convertit les anciennes réponses (chaudière seule) vers la structure { chaudiere, rubis }. */
 function parseAnswers(raw: unknown): ProjectAnswers {
@@ -274,7 +274,8 @@ export default function App() {
   const [authInfo, setAuthInfo] = useState<string | null>(null);
 
   const [copyMsg, setCopyMsg] = useState('');
-  const [navOpen, setNavOpen] = useState(false);
+  const [chaleurType, setChaleurType] = useState<ChaleurType | null>(null);
+  const [chaleurMarque, setChaleurMarque] = useState<string | null>(null);
   const [packPulse, setPackPulse] = useState(false);
 
   useEffect(() => {
@@ -397,21 +398,6 @@ export default function App() {
     out.push(...alertesPompes(answers.pompes));
     return out;
   }, [answers, catalog, radCat]);
-
-  const menuGroups = useMemo(() => {
-    const groups = new Map<string, CatalogFamily[]>();
-    for (const f of catalog?.families ?? []) {
-      // Afficher uniquement les rubriques qui ont déjà un écran.
-      if (!f.menu || !(f.menu in MENU_LABELS)) continue;
-      const list = groups.get(f.menu);
-      if (list) list.push(f);
-      else groups.set(f.menu, [f]);
-    }
-    for (const list of groups.values()) {
-      list.sort((a, b) => a.menuOrder - b.menuOrder || a.name.localeCompare(b.name));
-    }
-    return [...groups.entries()];
-  }, [catalog]);
 
   const packGroups = useMemo(
     () =>
@@ -643,6 +629,14 @@ export default function App() {
     setView('rubis');
   }
 
+  /** Espace Production de chaleur : on choisit d'abord le type, puis la marque. */
+  function openChaleur(): void {
+    setChaleurType(null);
+    setChaleurMarque(null);
+    setView('chaleur');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function removeBoiler(): void {
     setAnswers((prev) => ({ ...prev, chaudiere: null }));
   }
@@ -652,7 +646,6 @@ export default function App() {
   }
 
   function goPack(): void {
-    setNavOpen(false);
     setView('listing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setPackPulse(true);
@@ -679,75 +672,6 @@ export default function App() {
     } else {
       setCopyMsg('Copie impossible.');
     }
-  }
-
-  function renderFamilyCard(f: CatalogFamily): ReactNode {
-    const boilerFamily = f.slug === 'varmax-2' ? 'varmax' : f.slug === 'varfree-evo' ? 'varfree' : null;
-    const isRubis = f.slug === 'rubis-evo';
-    const active = isRubis
-      ? answers.rubis !== null
-      : boilerFamily !== null && answers.chaudiere?.family === boilerFamily;
-    const badge = boilerFamily === 'varmax' ? 'Sol' : boilerFamily === 'varfree' ? 'Murale' : isRubis ? 'ECS' : null;
-    const sub =
-      boilerFamily === 'varmax'
-        ? 'Chaudière sol gaz à condensation'
-        : boilerFamily === 'varfree'
-          ? 'Chaudière murale gaz à condensation'
-          : isRubis
-            ? 'Producteur d’eau chaude sanitaire à échangeur à plaques'
-            : '';
-    const open = (): void => {
-      if (boilerFamily) openBoiler(boilerFamily);
-      else if (isRubis) openRubis();
-    };
-    const remove = (): void => {
-      if (boilerFamily) removeBoiler();
-      else if (isRubis) removeRubis();
-    };
-
-    return (
-      <div
-        key={f.slug}
-        className={`choice menu-card ${active ? 'choice-on' : ''} ${badge ? '' : 'menu-card-static'}`}
-        role={badge ? 'button' : undefined}
-        tabIndex={badge ? 0 : undefined}
-        onClick={badge ? open : undefined}
-        onKeyDown={
-          badge
-            ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  open();
-                }
-              }
-            : undefined
-        }
-      >
-        <span className="menu-logo categorie-icone-sm">
-          <CategorieIcon type={isRubis ? 'ecs' : 'chaudiere'} size={34} />
-        </span>
-        <MarqueLogo marque="Atlantic" className="choix-marque" />
-        {badge && <span className="choice-badge">{badge}</span>}
-        <strong>{f.name}</strong>
-        {sub && <span className="choice-sub">{sub}</span>}
-        {f.description && <span className="choice-meta">{f.description}</span>}
-        {active && (
-          <>
-            <span className="pack-tag">Dans le pack</span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                remove();
-              }}
-            >
-              Retirer du pack
-            </button>
-          </>
-        )}
-      </div>
-    );
   }
 
   return (
@@ -865,67 +789,22 @@ export default function App() {
           type="button"
           className={`nav-item ${view === 'home' ? 'nav-active' : ''}`}
           onClick={() => {
-            setNavOpen(false);
             setView('home');
           }}
         >
           Accueil
         </button>
-        <div
-          className="nav-dropdown"
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node)) setNavOpen(false);
-          }}
+        <button
+          type="button"
+          className={`nav-item ${view === 'chaleur' || view === 'boiler' || view === 'rubis' ? 'nav-active' : ''}`}
+          onClick={openChaleur}
         >
-          <button
-            type="button"
-            className={`nav-item ${view === 'boiler' || view === 'rubis' ? 'nav-active' : ''}`}
-            aria-expanded={navOpen}
-            aria-haspopup="true"
-            onClick={() => setNavOpen((v) => !v)}
-          >
-            Chaudières Atlantic ▾
-          </button>
-          {navOpen && (
-            <div className="nav-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setNavOpen(false);
-                  openBoiler('varmax');
-                }}
-              >
-                Varmax 2
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setNavOpen(false);
-                  openBoiler('varfree');
-                }}
-              >
-                Varfree Evo
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setNavOpen(false);
-                  openRubis();
-                }}
-              >
-                Rubis Evo
-              </button>
-            </div>
-          )}
-        </div>
+          Production de chaleur
+        </button>
         <button
           type="button"
           className={`nav-item ${view === 'radiateurs' ? 'nav-active' : ''}`}
           onClick={() => {
-            setNavOpen(false);
             setView('radiateurs');
           }}
         >
@@ -935,7 +814,6 @@ export default function App() {
           type="button"
           className={`nav-item ${view === 'vannes' ? 'nav-active' : ''}`}
           onClick={() => {
-            setNavOpen(false);
             setView('vannes');
           }}
         >
@@ -945,7 +823,6 @@ export default function App() {
           type="button"
           className={`nav-item ${view === 'pompes' ? 'nav-active' : ''}`}
           onClick={() => {
-            setNavOpen(false);
             setView('pompes');
           }}
         >
@@ -962,7 +839,6 @@ export default function App() {
           type="button"
           className={`nav-item ${showCloud ? 'nav-active' : ''}`}
           onClick={() => {
-            setNavOpen(false);
             void openCloud();
           }}
         >
@@ -974,7 +850,6 @@ export default function App() {
             className="nav-item nav-user"
             title="Se déconnecter"
             onClick={() => {
-              setNavOpen(false);
               void handleSignOut();
             }}
           >
@@ -985,7 +860,6 @@ export default function App() {
             type="button"
             className={`nav-item nav-auth ${showAuth ? 'nav-active' : ''}`}
             onClick={() => {
-              setNavOpen(false);
               openAuth('signin');
             }}
           >
@@ -1160,6 +1034,110 @@ export default function App() {
                 boilerPower={boilerPowerKw(answers.chaudiere)}
               />
               {installation}
+            </div>
+          ) : view === 'chaleur' ? (
+            <div className="config chaleur-space">
+              <section className="card chaleur-etape">
+                <h2>Production de chaleur</h2>
+                <p className="hint">Choisissez d’abord le type de produit.</p>
+                <div className="pills" role="tablist" aria-label="Type de produit">
+                  {(['chaudieres', 'ecs'] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      role="tab"
+                      aria-selected={chaleurType === type}
+                      className={`pill ${chaleurType === type ? 'pill-on' : ''}`}
+                      onClick={() => {
+                        setChaleurType(type);
+                        setChaleurMarque(null);
+                      }}
+                    >
+                      {type === 'chaudieres' ? 'Chaudières' : 'Eau chaude sanitaire'}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {chaleurType && (
+                <section className="card chaleur-etape">
+                  <h2>Marque</h2>
+                  <div className="pills" role="tablist" aria-label="Marque">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={chaleurMarque === 'Atlantic'}
+                      className={`pill chaleur-marque ${chaleurMarque === 'Atlantic' ? 'pill-on' : ''}`}
+                      onClick={() => setChaleurMarque('Atlantic')}
+                    >
+                      <MarqueLogo marque="Atlantic" />
+                      Atlantic
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              {chaleurType && chaleurMarque && (
+                <section className="card chaleur-etape">
+                  <h2>{chaleurType === 'chaudieres' ? 'Chaudières' : 'Eau chaude sanitaire'} — Atlantic</h2>
+                  <div className="hub-family-grid chaleur-grid">
+                    {CHALEUR_PRODUITS.filter(
+                      (p) => p.type === chaleurType && chaleurMarque === 'Atlantic',
+                    ).map((p) => {
+                      const active =
+                        p.type === 'ecs'
+                          ? answers.rubis !== null
+                          : answers.chaudiere?.family === p.famille;
+                      const open = (): void => {
+                        if (p.type === 'ecs') openRubis();
+                        else if (p.famille) openBoiler(p.famille);
+                      };
+                      const remove = (): void => {
+                        if (p.type === 'ecs') removeRubis();
+                        else removeBoiler();
+                      };
+                      return (
+                        <div
+                          key={p.slug}
+                          className={`choice menu-card ${active ? 'choice-on' : ''}`}
+                          role="button"
+                          tabIndex={0}
+                          onClick={open}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              open();
+                            }
+                          }}
+                        >
+                          <span className="menu-logo categorie-icone-sm">
+                            <CategorieIcon type={p.type === 'ecs' ? 'ecs' : 'chaudiere'} size={34} />
+                          </span>
+                          <MarqueLogo marque="Atlantic" className="choix-marque" />
+                          <span className="choice-badge">{p.badge}</span>
+                          <strong>{p.nom}</strong>
+                          <span className="choice-sub">{p.sous}</span>
+                          {active && (
+                            <>
+                              <span className="pack-tag">Dans le pack</span>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  remove();
+                                }}
+                              >
+                                Retirer du pack
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
             </div>
           ) : view === 'radiateurs' ? (
             radErreur ? (
@@ -1365,10 +1343,7 @@ export default function App() {
             </div>
           ) : (
             <HomeMenu
-              families={menuGroups.flatMap(([, families]) => families)}
-              renderCard={renderFamilyCard}
-              onBoiler={openBoiler}
-              onRubis={openRubis}
+              onChaleur={openChaleur}
               onRadiateurs={() => setView('radiateurs')}
               nbRadiateurs={answers.radiateurs.length}
               onPompes={() => setView('pompes')}
